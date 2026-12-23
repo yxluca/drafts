@@ -18,7 +18,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 
@@ -65,24 +65,38 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 </div>
 
 <!-- AUTH -->
-<div id="authView" class="auth2">
-  <div class="auth2-left"><div class="auth2-inner">
-    <div class="auth-logo-wrap auth2-logo" data-brand-slot></div>
-    <h1 class="auth2-title">Happening now</h1>
-    <p id="authSub" class="auth2-sub">Sign in to Drafts</p>
+<div id="authView" class="signin">
+  <aside class="signin-side">
+    <div class="signin-brand"><span class="signin-logo" data-brand-slot></span>Drafts</div>
+    <div class="signin-story">
+      <h1>Say it before you overthink it.</h1>
+      <ul class="signin-drafts" aria-hidden="true">
+        <li><s>hey so I was thinking, and this might be dumb</s></li>
+        <li><s>does anyone maybe want to possibly</s></li>
+        <li>food at 8. who’s in?</li>
+      </ul>
+      <div class="signin-in" aria-hidden="true"><b>L</b><b>T</b><span>Luca and Tech are in</span></div>
+    </div>
+    <p class="signin-note">A private space for you and your friends. Be kind.</p>
+  </aside>
+  <main class="signin-main"><div class="signin-form">
+    <div class="steps hide" id="aSteps"><i></i><i></i><i></i></div>
+    <h2 id="authSub">Sign in to Drafts</h2>
     <div id="signupFields" class="hide">
       <label class="fl"><input id="aName" placeholder=" " maxlength="30" autocomplete="name"><span id="aNameLbl">Name</span></label>
       <label class="fl"><input id="aHandle" placeholder=" " maxlength="20" autocapitalize="off" spellcheck="false"><span id="aHandleLbl">Username</span></label>
     </div>
-    <label class="fl"><input id="aEmail" placeholder=" " type="text" autocomplete="username" autocapitalize="off"><span id="aEmailLbl">Email or username</span></label>
-    <label class="fl"><input id="aPass" placeholder=" " type="password" autocomplete="current-password"><span id="aPassLbl">Password</span></label>
-    <div class="err" id="aErr"></div>
-    <button class="auth2-main" id="aGo">Sign in</button>
-    <div class="auth2-or"><span>or</span></div>
-    <button class="auth2-alt" id="aSwap">Create an account</button>
-    <p class="auth2-fine">Drafts is a private space for you and your friends. Be kind.</p>
-  </div></div>
-  <div class="auth2-right"><div class="auth2-mark" data-brand-slot></div></div>
+    <label class="fl" id="aEmailWrap"><input id="aEmail" placeholder=" " type="text" autocomplete="username" autocapitalize="off"><span id="aEmailLbl">Email or username</span></label>
+    <div class="pw" id="aPwWrap"><label class="fl"><input id="aPass" placeholder=" " type="password" autocomplete="current-password"><span id="aPassLbl">Password</span></label><button type="button" id="aShow" aria-pressed="false">Show</button></div>
+    <div class="photo-step hide" id="aPhotoStep">
+      <label class="photo-pick" id="aPhotoPrev"><span>Choose photo</span><input id="aPhoto" type="file" accept="image/*"></label>
+      <p>So your friends know it’s you.</p>
+    </div>
+    <div class="err" id="aErr" role="alert"></div>
+    <button type="button" class="signin-go" id="aGo">Sign in</button>
+    <button type="button" class="signin-back hide" id="aBack">Back</button>
+    <button type="button" class="signin-swap" id="aSwap">Create an account</button>
+  </div></main>
 </div>
 
 <!-- APP -->
@@ -322,6 +336,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

@@ -118,7 +118,9 @@ async function logoutUser() {
   me = null;
   clearInterval(modTick); modSig = '';
   $('banView').classList.add('hide');
+  setSignup(false);
   $('aPass').value = '';
+  $('aPass').type = 'password'; $('aShow').textContent = 'Show';
   $('aErr').textContent = '';
   showAuth(true);
 }
@@ -926,18 +928,75 @@ function openChangeUsername() {
 }
 
 function showAuth(on){ $('authView').classList.toggle('hide',!on); $('appView').classList.toggle('hide',on); }
+let step = 1, pendingPhoto = null, pickedPhoto = null;
 function setSignup(v){
-  signup=v;
-  $('signupFields').classList.toggle('hide',!v);
-  $('aGo').textContent = v ? 'Create account' : 'Sign in';
+  signup=v; pickedPhoto = null;
+  $('aPhoto').value = ''; $('aPhotoPrev').style.backgroundImage = ''; $('aPhotoPrev').classList.remove('has');
   $('aSwap').textContent = v ? 'Already have an account? Sign in' : 'Create an account';
-  $('authSub').textContent = v ? 'Create your account' : 'Sign in to Drafts';
   $('aPass').autocomplete = v ? 'new-password' : 'current-password';
   $('aEmailLbl').textContent = v ? 'Email' : 'Email or username';
-  $('aErr').textContent='';
+  showStep(1);
 }
+function showStep(n){
+  const back = n < step;
+  step = n;
+  const off = (id, x) => $(id).classList.toggle('hide', x);
+  off('signupFields', !signup || n !== 1);
+  off('aEmailWrap', signup && n !== 2);
+  off('aPwWrap', signup && n !== 1);
+  off('aPhotoStep', !signup || n !== 3);
+  off('aSteps', !signup);
+  off('aBack', !signup || n === 1);
+  off('aSwap', signup && n !== 1);
+  [...$('aSteps').children].forEach((el, i) => el.classList.toggle('on', i < n));
+  $('authSub').textContent = !signup ? 'Sign in to Drafts' : ['Create your account', 'What’s your email?', 'Add a profile picture'][n - 1];
+  $('aGo').textContent = !signup ? 'Sign in' : n < 3 ? 'Next' : pickedPhoto ? 'Create account' : 'Skip and create account';
+  $('aErr').textContent = '';
+  const form = $('aGo').parentElement;
+  form.classList.remove('slide', 'slide-back'); void form.offsetWidth; form.classList.add(back ? 'slide-back' : 'slide');
+}
+$('aBack').onclick = () => showStep(step - 1);
+$('aPhoto').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (!f.type.startsWith('image/') || f.size > 3e6) { $('aErr').textContent = 'Pick an image under 3MB.'; return; }
+  pickedPhoto = f;
+  $('aPhotoPrev').style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
+  $('aPhotoPrev').classList.add('has');
+  $('aGo').textContent = 'Create account'; $('aErr').textContent = '';
+};
+
+// intro plays once per visit; after that the screen just appears
+(() => {
+  const view = $('authView'), lines = [...view.querySelectorAll('.signin-drafts li')];
+  let seen = false;
+  try { seen = !!sessionStorage.getItem('drafts_intro'); sessionStorage.setItem('drafts_intro', '1'); } catch (e) {}
+  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { view.classList.add('seen'); return; }
+  const text = lines.map(li => li.textContent);
+  const nodes = lines.map(li => li.querySelector('s') || li);
+  nodes.forEach(n => { n.textContent = ''; n.classList.add('waiting'); });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  (async () => {
+    await wait(500);
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].classList.add('typing');
+      for (const ch of text[i]) { nodes[i].textContent += ch; await wait(i === 2 ? 70 : 28); }
+      await wait(250);
+      nodes[i].classList.remove('typing', 'waiting');
+      await wait(350);
+    }
+    view.classList.add('seen');
+  })();
+})();
 $('aSwap').onclick = () => setSignup(!signup);
-$('aGo').onclick = async () => {
+$('aShow').onclick = () => {
+  const show = $('aPass').type === 'password';
+  $('aPass').type = show ? 'text' : 'password';
+  $('aShow').textContent = show ? 'Hide' : 'Show';
+  $('aShow').setAttribute('aria-pressed', show);
+};
+$('authView').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') $('aGo').click(); });
+async function authSubmit() {
   const email=$('aEmail').value.trim(), password=$('aPass').value, err=$('aErr');
   err.textContent='';
   if (!signup) {
@@ -955,14 +1014,29 @@ $('aGo').onclick = async () => {
     if (error) err.textContent=error.message;
     return;
   }
-  if (!email.includes('@')) { err.textContent = 'Enter a valid email to create an account.'; return; }
-  const handle=$('aHandle').value.trim().replace(/^@+/, '');
-  if (!/^\w{2,20}$/.test(handle)) { err.textContent='Handle: 2-20 letters, numbers or _'; return; }
-  const {data:problem} = await sb.rpc('handle_problem',{p_handle:handle});
-  if (problem) { err.textContent=problem; return; }
-  const {data,error} = await sb.auth.signUp({email,password,options:{data:{handle,name:$('aName').value.trim(),color:'#38bdf8'}}});
-  if (error) err.textContent=error.message;
-  else if (!data.session) err.textContent='Check your email to confirm, then sign in.';
+  const handle = $('aHandle').value.trim().replace(/^@+/, ''), name = $('aName').value.trim();
+  if (step === 1) {
+    if (!name) { err.textContent = 'Enter a display name.'; return; }
+    if (!/^\w{2,20}$/.test(handle)) { err.textContent = 'Username: 2-20 letters, numbers or _'; return; }
+    if (password.length < 6) { err.textContent = 'Password needs at least 6 characters.'; return; }
+    const {data: problem} = await sb.rpc('handle_problem', {p_handle: handle});
+    if (problem) { err.textContent = problem; return; }
+    showStep(2); $('aEmail').focus(); return;
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { showStep(2); err.textContent = 'Enter a valid email.'; return; }
+  if (step === 2) { showStep(3); return; }
+  pendingPhoto = pickedPhoto;
+  const {data, error} = await sb.auth.signUp({email, password, options: {data: {handle, name, color: '#38bdf8'}}});
+  if (error) { pendingPhoto = null; showStep(2); err.textContent = error.message; }
+  else if (!data.session) {
+    pendingPhoto = null; setSignup(false);
+    err.textContent = 'Check your email to confirm, then sign in. You can add a photo from your profile.';
+  }
+}
+$('aGo').onclick = async () => {
+  if ($('aGo').disabled) return;
+  $('aGo').disabled = true;
+  try { await authSubmit(); } finally { $('aGo').disabled = false; }
 };
 sb.auth.onAuthStateChange((_e,s)=>{ if(s) { if (booted && me && me.id===s.user.id) return; boot(s.user.id); } else { booted=false; me=null; if (liveCh) { sb.removeChannel(liveCh); liveCh=null; } if (dm.ch) { sb.removeChannel(dm.ch); dm.ch = null; } dmTypeStop(); dm.react = {}; dm.convs = []; dm.mem = {}; dm.unread = {}; dm.loaded = false; dm.split = null; dm.list = null; dm.msgs = []; dm.urls = {}; dm.replyTo = null; showAuth(true); clearInterval(modTick); modSig = ''; $('banView').classList.add('hide'); } });
 
@@ -976,6 +1050,14 @@ async function boot(uid) {
 async function bootMain(uid) {
   const {data,error} = await sb.from('profiles').select('*').eq('id',uid).maybeSingle();
   if (!data) { showAuth(true); $('aErr').textContent='Profile missing. '+(error?.message||''); return; }
+  if (pendingPhoto) {
+    const file = pendingPhoto; pendingPhoto = null; me = data;
+    const url = await upl(file);
+    if (url) {
+      const { error: e } = await sb.from('profiles').update({ avatar_url: url }).eq('id', uid);
+      if (e) alert('Your account was made, but the photo didn’t save: ' + e.message); else data.avatar_url = url;
+    }
+  }
   me = data; await loadMaint();
   if (maint.on && !data.is_admin) { booted = false; ensureLive(); return; }
   const mk = modKind(data);
@@ -1732,6 +1814,7 @@ function renderPostDetail(feed, topbar) {
 
 let quickDraft = { id: null, text: '', file: null, focus: false };
 let liveRendered = false;
+let shownPage = '', shownAt = 0;
 function render(animate = true) {
   // Messages keeps its two-pane chrome. Background refreshes only redraw the conversation list.
   // Switching chats reuses the list pane so the composer draft and list scroll stay put.
@@ -1744,6 +1827,12 @@ function render(animate = true) {
     return;
   }
   const feed = $('feed');
+  const page = [view.t, view.u?.id, view.postId, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : ''].join('|');
+  if (animate) {
+    // the short window lets a double render on first open finish its animation
+    if (page === shownPage && Date.now() - shownAt > 600) animate = false;
+    else if (page !== shownPage) { shownPage = page; shownAt = Date.now(); }
+  }
   if (animate) {
     feed.style.animation = 'none';
     feed.offsetHeight;
@@ -2056,12 +2145,13 @@ function openPostDetail(postId) {
 
 async function handleRoute() {
   const hash = location.hash.slice(1);
-  if (adminRoute(hash)) return;
+  if (adminRoute(hash)) { shownPage = ''; return; }
   if (hash === '/notifications') { ntView = ntSeen(); view = { t: 'notifs' }; document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active')); $('navNotifs').classList.add('active'); render(); return; }
   if (hash === '/messages' || hash.startsWith('/messages/')) {
     const cid = hash.slice(10) || null;
     const keep = view.t === 'dm' && dm.split && dm.split.isConnected;
     view = { t: 'dm', cid };
+    shownPage = '';
     if (!keep) dm.split = null;
     document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
     $('navDM').classList.add('active');
