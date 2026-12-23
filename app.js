@@ -4437,12 +4437,12 @@ function show(a,rows){if(menu&&menu._a===a){close();return}close();menu=document
  document.body.appendChild(menu);var b=a.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(b.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,b.top-menu.offsetHeight-8)+'px'}
 var e=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 function save(cb){var d=function(){cb&&cb()};if(typeof me==='undefined'||!me)return d();sb.auth.getSession().then(function(r){var s=r.data&&r.data.session;if(s&&s.user.id===me.id){var a=L();a[me.id]={p:me,t:{access_token:s.access_token,refresh_token:s.refresh_token}};W(a)}d()},d)}
-sb.auth.onAuthStateChange(function(ev,s){if(s)setTimeout(function(){save()},1200)});
+sb.auth.onAuthStateChange(function(ev,s){if(!s)return;var a=L(),x=a[s.user.id];if(x){x.t={access_token:s.access_token,refresh_token:s.refresh_token};W(a)}setTimeout(function(){save()},1200)});
 var pill=document.getElementById('mePill');pill&&new MutationObserver(function(){save()}).observe(pill,{childList:true});
 window.__more=function(a){show(a,[{h:'Settings',on:function(){openSettings()}}])};
 window.__acm=function(a){var all=L(),rows=[];
  Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<span>'+e(x.p.display_name)+(cur?' \u2713':'')+'</span><small>@'+e(x.p.handle)+'</small>',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
- rows.push('-',{h:'Add an existing account',on:function(){sb.auth.signOut({scope:'local'})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
+ rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});location.hash='';location.reload()})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
  show(a,rows)};
 })();
 ;
