@@ -2818,3 +2818,80 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 .mfa-secret{ display: block; text-align: center; word-break: break-all; font-size: 12.5px; margin: 6px 0 12px; cursor: pointer; color: var(--muted); }
 .mfa-warn{ font-size: 12.5px; color: #fbbf24; margin: 12px 0; }
 .mfa-err{ min-height: 18px; margin: 6px 0; color: #f87171; }
+/* ===== v17. Midnight (no data-theme) keeps its gradients and glow ===== */
+body,button,input,textarea,select{font-family:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif!important}
+
+/* Pure black + Light: flat */
+html[data-theme]{--accent-grad:linear-gradient(var(--accent),var(--accent))!important;--glow:none!important;--ambient-1:transparent!important;--ambient-2:transparent!important}
+html[data-theme]:not([data-accent]),html[data-theme][data-accent="blue"]{--accent:#1d9bf0;--accent-rgb:29,155,240}
+html[data-theme="light"]{--border:#eff3f4;--text:#0f1419;--muted:#536471}
+html[data-theme] :is(.logo,.logo:hover,.post-btn,.post-btn:hover,.btn-post,.btn-post:hover,.dm-fab,.search:focus-within,.widget){box-shadow:none!important;text-shadow:none;filter:none!important;transform:none}
+html[data-theme] :is(.sidebar,.main,.right) svg{filter:none!important}
+html[data-theme] .tabs button.active::after{box-shadow:none}
+html[data-theme] .logo{background:transparent;border-color:transparent}
+html[data-theme] .widget{background:transparent;border:1px solid var(--border)}
+
+/* all themes: Twitter shapes and spacing */
+.nav button:hover{transform:none}
+.nav button{font-size:20px}
+.tabs button.active::after{height:4px;border-radius:999px}
+.post{border-radius:0}
+.post-img{border-radius:16px}
+.actions{max-width:425px;justify-content:space-between}
+.actions button.liked{color:#f91880}
+.actions button.reposted{color:#00ba7c}
+.widget{border-radius:16px}
+
+/* phone: bottom bar has one fixed height, and the chat ends exactly above it */
+@media (max-width:700px){
+  :root{--bar:calc(64px + env(safe-area-inset-bottom,0px))}
+  .sidebar{box-sizing:border-box;height:var(--bar)!important}
+  .sidebar .user-pill{padding:4px!important;margin:0}
+  body.on-dm:not(.on-admin) .main{height:calc(100dvh - var(--bar))!important;max-height:calc(100dvh - var(--bar))!important;padding-bottom:0!important}
+  body.on-dm:not(.on-admin) .dm-split{height:100%!important}
+  .tabs button{flex:1 1 auto;min-width:0;padding-left:6px;padding-right:6px}
+}
+
+/* ===== Admin panel: Midnight only ===== */
+#adminPage,#adminPage button,#adminPage input,#adminPage textarea,#adminPage select{font-family:"Figtree",sans-serif!important}
+html:not([data-theme]) #adminPage .adx-side{background:linear-gradient(180deg,rgba(var(--accent-rgb),.09),rgba(99,102,241,.03) 45%,transparent)}
+html:not([data-theme]) #adminPage .adx-item.on{background:linear-gradient(90deg,rgba(var(--accent-rgb),.22),rgba(99,102,241,.08));box-shadow:0 4px 18px rgba(var(--accent-rgb),.16)}
+html:not([data-theme]) #adminPage .adx-item.on::before{background:var(--accent-grad);box-shadow:0 0 10px var(--accent)}
+html:not([data-theme]) #adminPage .adx-title h1{width:fit-content;background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+html:not([data-theme]) #adminPage :is(.kp,.ad-panel,.ad-sec,.ad-card:not(.ad-panel-b .ad-card),.adx-tblwrap,.adx-list,.ad-hero){border-color:rgba(var(--accent-rgb),.22);box-shadow:0 8px 28px rgba(var(--accent-rgb),.09)}
+html:not([data-theme]) #adminPage :is(.ad-panel,.ad-sec,.adx-tblwrap,.adx-list){background-image:linear-gradient(160deg,rgba(var(--accent-rgb),.07),rgba(99,102,241,.02) 55%,transparent)}
+html:not([data-theme]) #adminPage .kp-c{background-image:linear-gradient(165deg,rgba(var(--accent-rgb),.11),transparent 65%)}
+html:not([data-theme]) #adminPage .kp-v{text-shadow:0 0 18px rgba(var(--accent-rgb),.55)!important}
+html:not([data-theme]) #adminPage .ov-bars :is(div:not(.z)) i{background:var(--accent-grad);box-shadow:0 0 12px rgba(var(--accent-rgb),.4)}
+
+/* ===== Member editor menu ===== */
+#adminPage .ed2-rail .mb-tabs{gap:2px;padding:6px;border:1px solid var(--a-line);border-radius:12px}
+#adminPage .ed2-rail .mb-tabs button{display:flex;align-items:center;gap:10px;height:40px;flex:none;padding:0 12px;border-radius:8px;font-size:13.5px}
+#adminPage .ed2-rail .mb-tabs button::after{content:"";order:-1;width:17px;height:17px;flex:none;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#adminPage .ed2-rail .mb-tabs button.on::before{display:none}
+#adminPage .ed2-rail .mb-tabs button.on{font-weight:700}
+#adminPage .ed2-rail .mb-tabs button.on::after{background:var(--accent)}
+html:not([data-theme]) #adminPage .ed2-rail .mb-tabs{border-color:rgba(var(--accent-rgb),.22);background:linear-gradient(160deg,rgba(var(--accent-rgb),.08),rgba(99,102,241,.02) 60%,transparent);box-shadow:0 8px 28px rgba(var(--accent-rgb),.09)}
+html:not([data-theme]) #adminPage .ed2-rail .mb-tabs button.on{background:var(--accent-grad);color:#fff;box-shadow:0 4px 18px rgba(var(--accent-rgb),.35)}
+html:not([data-theme]) #adminPage .ed2-rail .mb-tabs button.on::after{background:#fff}
+#adminPage .mb-tabs button[data-k="profile"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E")}
+#adminPage .mb-tabs button[data-k="access"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E")}
+#adminPage .mb-tabs button[data-k="mod"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4h12l-2 4 2 4H5'/%3E%3C/svg%3E")}
+#adminPage .mb-tabs button[data-k="posts"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H9l-5 4z'/%3E%3C/svg%3E")}
+#adminPage .mb-tabs button[data-k="modhistory"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+
+/* ===== Sign in / sign up ===== */
+#authView .auth2-right{order:-1}
+#authView .auth2-inner{width:min(440px,100%)}
+#authView .auth2-inner>:not(.auth2-title){max-width:320px;width:100%}
+#authView .auth2-sub{font-size:28px;font-weight:800;color:var(--text);margin:0 0 20px}
+#authView .fl{position:relative;display:block;margin-bottom:12px}
+#authView .fl input{width:100%;height:56px;margin:0;padding:22px 12px 6px;font-size:17px;border:1px solid var(--border-strong);border-radius:4px;background:transparent;color:var(--text);box-shadow:none}
+#authView .fl input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#authView .fl span{position:absolute;left:13px;top:17px;font-size:17px;color:var(--muted);pointer-events:none;transition:.15s}
+#authView .fl input:focus+span,#authView .fl input:not(:placeholder-shown)+span{top:6px;font-size:13px}
+#authView .fl input:focus+span{color:var(--accent)}
+#authView :is(.auth2-main,.auth2-alt){height:40px;padding:0;border-radius:999px;font-weight:700;font-size:15px}
+#authView .auth2-main{background:var(--text);color:var(--bg);border:0;box-shadow:none}
+#authView .auth2-alt{background:transparent;color:var(--accent);border:1px solid var(--border-strong)}
+html:not([data-theme]) #authView .auth2-main{background:var(--accent-grad);color:#fff;box-shadow:0 8px 28px rgba(var(--accent-rgb),.35)}

@@ -153,6 +153,8 @@ function affiliatedEl(p) {
   return mark;
 }
 
+const DEFAULT_AVATAR = `#cfd9de url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23657786'%3E%3Ccircle cx='50' cy='39' r='18'/%3E%3Cpath d='M16 100c0-24 15-37 34-37s34 13 34 37z'/%3E%3C/g%3E%3C/svg%3E") center / cover`;
+
 function avatar(p, node, big=false) {
   const safeP = p || { display_name: '?', handle: '' };
   const a = node || el('div', big ? 'profile-avatar' : 'avatar');
@@ -162,10 +164,9 @@ function avatar(p, node, big=false) {
     a.style.backgroundImage = `url("${safeP.avatar_url}")`;
     a.textContent = '';
   } else {
-    a.style.backgroundImage = '';
-    a.style.background = (safeP.color||'#38bdf8') + '33';
-    a.style.boxShadow = big ? '0 8px 24px rgba(0,0,0,0.45)' : `inset 0 0 0 2px ${safeP.color||'#38bdf8'}`;
-    a.textContent = (safeP.display_name||'?')[0].toUpperCase();
+    a.style.background = DEFAULT_AVATAR;
+    a.style.boxShadow = '';
+    a.textContent = '';
   }
   if (!big && safeP.handle) {
     a.onclick = e => { e.stopPropagation(); openProfile(safeP.handle); };
@@ -902,17 +903,17 @@ function openChangeUsername() {
   wrap.append(p, row, hint);
   let ok = true;
   const check = () => {
-    const v = inp.value.trim().replace(/^@+/, '').toLowerCase();
+    const raw = inp.value.trim().replace(/^@+/, ''), v = raw.toLowerCase();
     const taken = profilesByHandle[v] && profilesByHandle[v].id !== me.id;
-    if (v === me.handle.toLowerCase()) { ok = false; hint.className = 'uname-hint'; hint.textContent = 'That’s already your username'; }
+    if (raw === me.handle) { ok = false; hint.className = 'uname-hint'; hint.textContent = 'That’s already your username'; }
     else if (!/^\w{2,20}$/.test(v)) { ok = false; hint.className = 'uname-hint bad'; hint.textContent = '2–20 letters, numbers or _'; }
     else if (taken) { ok = false; hint.className = 'uname-hint bad'; hint.textContent = '@' + v + ' is already taken'; }
-    else { ok = true; hint.className = 'uname-hint good'; hint.textContent = '@' + v + ' is available'; }
+    else { ok = true; hint.className = 'uname-hint good'; hint.textContent = '@' + raw + ' is available'; }
   };
   inp.oninput = check;
   mkModal('Change username', wrap, [['Cancel', 'btn-outline', c => c()], ['Save', 'btn-post', async (c, bt) => {
     check(); if (!ok) return;
-    const v = inp.value.trim().replace(/^@+/, '').toLowerCase();
+    const v = inp.value.trim().replace(/^@+/, '');
     bt.disabled = true;
     const { error } = await sb.rpc('change_username', { new_handle: v });
     if (error) { hint.className = 'uname-hint bad'; hint.textContent = error.message; bt.disabled = false; return; }
@@ -930,8 +931,9 @@ function setSignup(v){
   $('signupFields').classList.toggle('hide',!v);
   $('aGo').textContent = v ? 'Create account' : 'Sign in';
   $('aSwap').textContent = v ? 'Already have an account? Sign in' : 'Create an account';
-  $('authSub').textContent = v ? 'Join Drafts' : 'Sign in to Drafts';
-  $('aEmail').placeholder = v ? 'Email' : 'Email or username';
+  $('authSub').textContent = v ? 'Create your account' : 'Sign in to Drafts';
+  $('aPass').autocomplete = v ? 'new-password' : 'current-password';
+  $('aEmailLbl').textContent = v ? 'Email' : 'Email or username';
   $('aErr').textContent='';
 }
 $('aSwap').onclick = () => setSignup(!signup);
@@ -941,7 +943,11 @@ $('aGo').onclick = async () => {
   if (!signup) {
     let loginEmail = email;
     if (!email.includes('@')) {
-      const { data: found } = await sb.rpc('login_email', { h: email.toLowerCase(), pw: password });
+      let { data: found } = await sb.rpc('login_email', { h: email.toLowerCase(), pw: password });
+      if (!found) {
+        const { data: row } = await sb.from('profiles').select('handle').ilike('handle', email.replace(/^@+/, '').replace(/[\\%_]/g, '\\$&')).maybeSingle();
+        if (row) ({ data: found } = await sb.rpc('login_email', { h: row.handle, pw: password }));
+      }
       if (!found) { err.textContent = 'Wrong username or password.'; return; }
       loginEmail = found;
     }
@@ -950,11 +956,11 @@ $('aGo').onclick = async () => {
     return;
   }
   if (!email.includes('@')) { err.textContent = 'Enter a valid email to create an account.'; return; }
-  const handle=$('aHandle').value.trim().toLowerCase();
+  const handle=$('aHandle').value.trim().replace(/^@+/, '');
   if (!/^\w{2,20}$/.test(handle)) { err.textContent='Handle: 2-20 letters, numbers or _'; return; }
-  const {data:taken} = await sb.from('profiles').select('id').eq('handle',handle).maybeSingle();
-  if (taken) { err.textContent='Handle taken'; return; }
-  const {data,error} = await sb.auth.signUp({email,password,options:{data:{handle,name:$('aName').value.trim(),color:$('aColor').value}}});
+  const {data:problem} = await sb.rpc('handle_problem',{p_handle:handle});
+  if (problem) { err.textContent=problem; return; }
+  const {data,error} = await sb.auth.signUp({email,password,options:{data:{handle,name:$('aName').value.trim(),color:'#38bdf8'}}});
   if (error) err.textContent=error.message;
   else if (!data.session) err.textContent='Check your email to confirm, then sign in.';
 };
@@ -1180,8 +1186,7 @@ function buildQuoteCard(qPost) {
   if (qAuthor.avatar_url) {
     qAv.style.backgroundImage = `url("${qAuthor.avatar_url}")`;
   } else {
-    qAv.style.background = (qAuthor.color || '#38bdf8') + '33';
-    qAv.textContent = (qAuthor.display_name || '?')[0].toUpperCase();
+    qAv.style.background = DEFAULT_AVATAR;
   }
   qHdr.appendChild(qAv);
   qHdr.appendChild(el('strong', null, qAuthor.display_name));
@@ -2042,7 +2047,7 @@ function openProfile(handle) {
   profileTab = 'posts';
   if (location.hash === '#/profile/' + handle) handleRoute(); else location.hash = '#/profile/' + handle;
   document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-  if (handle === me.handle) $('navProfile').classList.add('active');
+  if (String(handle).toLowerCase() === me.handle.toLowerCase()) $('navProfile').classList.add('active');
 }
 function openPostDetail(postId) {
   detailSubView = 'replies';
@@ -2072,7 +2077,7 @@ async function handleRoute() {
   if (hash.startsWith('/profile/')) {
     const handle = hash.replace('/profile/', '').toLowerCase();
     let data = null;
-    try { const r = await sb.from('profiles').select('*').eq('handle', handle).maybeSingle(); data = r.data; } catch (e) {}
+    try { const r = await sb.from('profiles').select('*').ilike('handle', handle.replace(/[\\%_]/g, '\\$&')).maybeSingle(); data = r.data; } catch (e) {}
     if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) { view = { t: 'user', u: data }; render(); return; }
     document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
     view = { t: 'missing' }; render(); return;
@@ -2168,7 +2173,6 @@ function setEditPreview(on) {
 function openEdit() {
   bannerGone = false; $('eFile').value = ''; $('eBanner').value = '';
   $('eName').value = me.display_name || ''; $('eBio').value = me.bio || ''; $('eLoc').value = me.location || ''; $('eWeb').value = me.website || '';
-  $('eColor').value = me.color || '#38bdf8';
   [['eName', 'eNameCount'], ['eBio', 'eBioCount'], ['eLoc', 'eLocCount'], ['eWeb', 'eWebCount']].forEach(([i, c]) => { $(c).textContent = $(i).value.length; });
   $('eBannerPreview').style.backgroundImage = me.banner_url ? `url("${me.banner_url}")` : '';
   $('eBannerClear').classList.toggle('hide', !me.banner_url);
@@ -2287,7 +2291,7 @@ $('eSave').onclick = async () => {
   let av = me.avatar_url || '', bn = bannerGone ? '' : (me.banner_url || '');
   const f = $('eFile').files[0]; if (f) { const u = await upl(f); if (u) av = u; }
   const bf = $('eBanner').files[0]; if (bf) { const u = await upl(bf); if (u) bn = u; }
-  const patch = { display_name: $('eName').value.trim() || me.display_name, bio: $('eBio').value, color: $('eColor').value, avatar_url: av, banner_url: bn || null, location: $('eLoc').value.trim(), website: web ? webUrl(web) : '', avatar_shape: editShape };
+  const patch = { display_name: $('eName').value.trim() || me.display_name, bio: $('eBio').value, avatar_url: av, banner_url: bn || null, location: $('eLoc').value.trim(), website: web ? webUrl(web) : '', avatar_shape: editShape };
   let { error } = await sb.from('profiles').update(patch).eq('id', me.id);
   if (error && /location|website|column|schema/i.test(error.message)) {
     delete patch.location; delete patch.website; delete patch.avatar_shape;
@@ -2886,7 +2890,6 @@ async function adMembers(pane, selId) {
       ['access', 'Badges & Access'],
       ['mod', 'Moderation'],
       ['posts', 'Posts'],
-      ['history', 'History'],
       ['modhistory', 'Moderation History']
     ];
     const panes = {}, tabBtns = {}, tabBar = el('div', 'mb-tabs');
@@ -2942,9 +2945,7 @@ async function adMembers(pane, selId) {
     }
     function showTab(k) {
       markTab(k);
-      if (curTab === 'history' && typeof loadMemberHistory === 'function') {
-        loadMemberHistory();
-      } else if (curTab === 'modhistory' && typeof loadMemberModerationHistory === 'function') {
+      if (curTab === 'modhistory' && typeof loadMemberModerationHistory === 'function') {
         loadMemberModerationHistory();
       }
     }
@@ -2953,29 +2954,6 @@ async function adMembers(pane, selId) {
     TABS.forEach(([k]) => main.appendChild(panes[k]));
     grid.append(rail, main);
     root.appendChild(grid);
-    panes.history.appendChild(secD(adSec('History', adEmpty('Administrative history', 'Audit log history for @' + u.handle + ' will appear here.')), 'Moderation and administrative records for this member.'));
-    let historyLoaded = false;
-    async function loadMemberHistory(force) {
-      if (historyLoaded && !force) return;
-      historyLoaded = true;
-      const box = panes.history;
-      box.textContent = '';
-      box.appendChild(adSkel(2));
-      const { data, error } = await sb.from('audit_log').select('*').or('target.eq.' + u.id + ',actor.eq.' + u.id).order('id', { ascending: false }).limit(50);
-      box.textContent = '';
-      if (error) {
-        box.appendChild(secD(adSec('History', adEmpty('Could not load history', error.message || 'Unable to query audit log.')), 'Moderation and administrative records for this member.'));
-        return;
-      }
-      const rows = Array.isArray(data) ? data : [];
-      if (!rows.length) {
-        box.appendChild(secD(adSec('History', adEmpty('No history records', 'No audit log entries recorded for @' + u.handle + '.')), 'Moderation and administrative records for this member.'));
-        return;
-      }
-      const list = el('div', 'adx-list');
-      rows.forEach(r => list.appendChild(auditRow(r)));
-      box.appendChild(secD(adSec('History', list), 'Moderation and administrative records for this member.'));
-    }
     const MOD_HISTORY_FILTERS = [
       ['all', 'All', null],
       ['bans_warnings', 'Bans & Warnings', ['ban', 'restore', 'warning', 'under_review']],
@@ -3300,11 +3278,11 @@ async function adMembers(pane, selId) {
         } else {
           const init = dispN.charAt(0).toUpperCase() || '?';
           pvAv.style.backgroundImage = '';
-          pvAv.style.backgroundColor = accent + '33';
-          pvAv.textContent = init;
+          pvAv.style.background = DEFAULT_AVATAR;
+          pvAv.textContent = '';
           avThumb.style.backgroundImage = '';
-          avThumb.style.backgroundColor = accent + '33';
-          avThumb.textContent = init;
+          avThumb.style.background = DEFAULT_AVATAR;
+          avThumb.textContent = '';
         }
         if (effBn) {
           pvBn.style.backgroundImage = `url("${effBn}")`;
@@ -3330,7 +3308,7 @@ async function adMembers(pane, selId) {
         parts.push('Shape: ' + shape);
         pvSub.textContent = parts.join(' · ');
 
-        avStatus.textContent = S.avFile ? ('New file selected: ' + S.avFile.name) : S.avRemove ? 'Will remove avatar on save' : (S.avatar_url ? 'Current avatar set' : 'Using default initial fallback');
+        avStatus.textContent = S.avFile ? ('New file selected: ' + S.avFile.name) : S.avRemove ? 'Will remove avatar on save' : (S.avatar_url ? 'Current avatar set' : 'Using the default picture');
         avRemBtn.disabled = !effAv && !S.avFile;
         avUndoBtn.style.display = (S.avFile || S.avRemove) ? '' : 'none';
 
@@ -3374,8 +3352,8 @@ async function adMembers(pane, selId) {
     colPicker.oninput = () => { S.color = colPicker.value; inCol.value = colPicker.value; syncProfilePreview(); recompute(); };
     inCol.oninput = () => { S.color = inCol.value; if (/^#[0-9a-fA-F]{6}$/.test(inCol.value.trim())) colPicker.value = inCol.value.trim(); syncProfilePreview(); recompute(); };
     const shapeSeg = adSeg([['circle', 'Circle'], ['rounded', 'Rounded'], ['square', 'Square']], S.avatar_shape, v => { S.avatar_shape = v; syncProfilePreview(); recompute(); });
-    const gStyle = el('div', 'ad-grid'); gStyle.append(adField('Profile accent colour', colRow, 'Hex colour (e.g. #38bdf8)'), adField('Avatar shape', shapeSeg));
-    panes.profile.appendChild(secD(adSec('Live profile preview', pvCard), 'Preview updates as you edit fields, colours, shape, avatar or banner.'));
+    const gStyle = el('div', 'ad-grid'); gStyle.append(adField('Avatar shape', shapeSeg));
+    panes.profile.appendChild(secD(adSec('Live profile preview', pvCard), 'Preview updates as you edit fields, shape, avatar or banner.'));
     panes.profile.appendChild(secD(adSec('Profile media', mediaGrid), 'Upload replacement images into your admin storage folder or remove existing media.'));
     panes.profile.appendChild(secD(adSec('Identity', g1, fBio, gLocWeb, gStyle), 'How this person appears across Drafts.')); panes.profile.appendChild(adSec('Account', kv));
 
@@ -3443,8 +3421,8 @@ async function adMembers(pane, selId) {
     function buildPatch() {
       const p = {}, errs = [];
       const nm = S.name.trim(); if (nm && nm !== u.display_name) p.display_name = nm;
-      const h = S.handle.trim().replace(/^@+/, '').toLowerCase();
-      if (h !== u.handle) { if (!/^\w{2,20}$/.test(h)) errs.push('Username must be 2–20 letters, numbers or _'); else if (users.some(x => x.id !== u.id && (x.handle || '').toLowerCase() === h)) errs.push('@' + h + ' is already taken'); else p.handle = h; }
+      const h = S.handle.trim().replace(/^@+/, '');
+      if (h !== u.handle) { if (!/^\w{2,20}$/.test(h)) errs.push('Username must be 2–20 letters, numbers or _'); else if (users.some(x => x.id !== u.id && (x.handle || '').toLowerCase() === h.toLowerCase())) errs.push('@' + h + ' is already taken'); else p.handle = h; }
       const bioVal = String(S.bio ?? '');
       if (bioVal.length > 160) errs.push('Bio must be 160 characters or fewer');
       else if (bioVal !== (u.bio || '')) p.bio = bioVal;
@@ -4616,3 +4594,12 @@ async function mfaEnroll(box, back) {
   box.append(h, el('p', 'int-sub', 'Scan the QR code with your authenticator app, or enter the secret by hand, then type the code it shows.'), img, sec, inp, msg, row);
   inp.focus();
 }
+// Profile tabs sit under the profile header, like Twitter
+(() => {
+  const head = document.getElementById('head'), tabs = document.getElementById('tabs'), bar = document.getElementById('topbar');
+  if (!head || !tabs || !bar) return;
+  new MutationObserver(() => {
+    if (head.querySelector('.profile-header')) { if (head.nextElementSibling !== tabs) head.after(tabs); }
+    else if (bar.nextElementSibling !== tabs) bar.after(tabs);
+  }).observe(head, { childList: true, subtree: true });
+})();
