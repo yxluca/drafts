@@ -18,7 +18,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 
@@ -122,6 +122,10 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
         <button id="navBlog" type="button" onclick="location.href='blog/'">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M18 9h2a0 0 0 0 1 0 0v9a2 2 0 0 1-2 2"/><line x1="8" y1="8" x2="14" y2="8"/><line x1="8" y1="12" x2="14" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
           <span>Blog</span>
+        </button>
+        <button id="navPlus" type="button" onclick="openPlus()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l3 3 5-6"/></svg>
+          <span>Plus</span>
+          <b id="plusCount" class="nav-count hide">0</b>
         </button>
         <button id="admBtn" class="hide" onclick="openAdmin()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -247,43 +251,54 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 
 <!-- Settings -->
 <div id="settingsModal" class="modal-backdrop hide" onclick="if(event.target===this) closeSettings()">
-  <div class="modal st-modal">
-    <div class="modal-header">
-      <button class="icon-close" onclick="closeSettings()" title="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      <strong>Settings</strong>
-      <div style="width:32px"></div>
-    </div>
-    <div class="modal-body" style="padding:0">
-    <div class="st-me"><div id="stAv" class="avatar"></div><div><b id="stName"></b><small id="settingsHandle"></small></div></div>
-    <div class="set-tabs">
-      <button type="button" data-t="appearance" class="on" onclick="setSettingsTab('appearance')">Appearance</button>
-      <button type="button" data-t="account" onclick="setSettingsTab('account')">Account</button>
-      <button type="button" data-t="danger" onclick="setSettingsTab('danger')">Danger zone</button>
-    </div>
-    <div class="set-pane on" data-t="appearance">
-      <div class="st-h">Theme</div>
+  <div class="sx" role="dialog" aria-label="Settings">
+    <aside class="sx-side">
+      <div class="sx-me"><div id="stAv" class="avatar"></div><div><b id="stName"></b><small id="settingsHandle"></small></div></div>
+      <nav class="sx-nav">
+        <button type="button" data-t="appearance" class="on" onclick="setSettingsTab('appearance')">Appearance</button>
+        <button type="button" data-t="account" onclick="setSettingsTab('account')">Account</button>
+        <button type="button" data-t="privacy" onclick="setSettingsTab('privacy')">Privacy and security</button>
+        <button type="button" data-t="session" onclick="setSettingsTab('session')">Log out or delete</button>
+        <button type="button" class="sx-plus" onclick="closeSettings(); openPlus()">Drafts Plus ✓</button>
+      </nav>
+    </aside>
+    <div class="sx-main">
+      <button type="button" class="sx-x" onclick="closeSettings()" aria-label="Close">✕</button>
+<section class="sx-pane on" data-t="appearance"><h3>Appearance</h3>
+<div class="st-h">Theme</div>
       <div class="st-themes" id="themeSeg"><button type="button" class="st-th" data-v="blue" onclick="setBaseTheme('blue')"><i class="pv pv-blue"><b></b></i><span>Midnight</span></button><button type="button" class="st-th" data-v="dark" onclick="setBaseTheme('dark')"><i class="pv pv-dark"><b></b></i><span>Pure black</span></button><button type="button" class="st-th" data-v="light" onclick="setBaseTheme('light')"><i class="pv pv-light"><b></b></i><span>Light</span></button></div>
       <div class="st-h">Accent color <em id="accName"></em></div>
       <div class="swatch-grid color-swatches" id="accentSwatches"></div>
       <div class="st-h">Display</div>
       <label class="st-sw"><span><b>Reduce motion</b><small>Turn off animations and transitions</small></span><input type="checkbox" id="optMotion" onchange="localStorage.setItem('drafts_motion', this.checked ? 'off' : 'on'); applyThemeState()"><i></i></label>
       <label class="st-sw"><span><b>Compact feed</b><small>Tighter spacing between posts</small></span><input type="checkbox" id="optCompact" onchange="localStorage.setItem('drafts_compact', this.checked ? 'on' : 'off'); applyThemeState()"><i></i></label>
-    </div>
-    <div class="set-pane" data-t="account">
-      <button type="button" class="st-row " onclick="openChangeUsername()"><span><b>Username</b><small>Change your @handle</small></span></button>
-      <button type="button" class="st-row " onclick="closeSettings(); openEdit()"><span><b>Edit profile</b><small>Name, bio, avatar and banner</small></span></button>
-      <button type="button" class="st-row " onclick="closeSettings(); openBookmarks()"><span><b>Bookmarks</b><small>Posts you saved</small></span></button>
-      <button type="button" class="st-row " onclick="closeSettings(); openBlocked()"><span><b>Muted &amp; blocked</b><small>Manage who you don’t see</small></span></button>
-      <button type="button" class="st-row " onclick="closeSettings(); openInstall()"><span><b>Install app</b><small>Add Drafts to your home screen</small></span></button>
-      <button type="button" class="st-row" onclick="exportMyData()"><span><b>Download my data</b><small>Profile, posts, likes, follows and bookmarks as a JSON file</small></span></button>
-      <button type="button" class="st-row" onclick="closeSettings(); open2FA()"><span><b>Two-factor authentication</b><small>Require a code from an authenticator app to log in</small></span></button>
-      <button type="button" class="st-row" onclick="logoutEverywhere()"><span><b>Log out everywhere</b><small>Sign out on all devices</small></span></button>
-      <button type="button" class="st-row dg" onclick="logoutUser()"><span><b>Log out</b><small>Sign out on this device</small></span></button>
-    </div>
-    <div class="set-pane" data-t="danger">
-      <div class="st-warn">Deleting your account removes your profile and posts. This can’t be undone.</div>
-      <button type="button" class="st-row dg" onclick="openDeleteAccount()"><span><b>Delete account</b><small>Permanently remove everything</small></span></button>
-    </div>
+</section>
+<section class="sx-pane" data-t="account"><h3>Account</h3>
+<div class="sx-group">
+<button type="button" class="sx-row" onclick="closeSettings(); openEdit()"><span><b>Edit profile</b><small>Name, bio, photos and checkmark</small></span></button>
+<button type="button" class="sx-row" onclick="openChangeUsername()"><span><b>Username</b><small>Change your @handle</small></span></button>
+</div>
+<div class="sx-group">
+<button type="button" class="sx-row" onclick="closeSettings(); openBookmarks()"><span><b>Bookmarks</b><small>Posts you saved</small></span></button>
+<button type="button" class="sx-row" onclick="closeSettings(); openInstall()"><span><b>Install app</b><small>Add Drafts to your home screen</small></span></button>
+<button type="button" class="sx-row" onclick="exportMyData()"><span><b>Download my data</b><small>Your posts, likes and follows as a file</small></span></button>
+</div>
+</section>
+<section class="sx-pane" data-t="privacy"><h3>Privacy and security</h3>
+<div class="sx-group">
+<button type="button" class="sx-row" onclick="closeSettings(); openBlocked()"><span><b>Muted and blocked</b><small>Manage who you don’t see</small></span></button>
+<button type="button" class="sx-row" onclick="closeSettings(); open2FA()"><span><b>Two-factor authentication</b><small>Ask for an app code when logging in</small></span></button>
+</div>
+</section>
+<section class="sx-pane" data-t="session"><h3>Log out or delete</h3>
+<div class="sx-group">
+<button type="button" class="sx-row" onclick="logoutUser()"><span><b>Log out</b><small>Sign out on this device</small></span></button>
+<button type="button" class="sx-row" onclick="logoutEverywhere()"><span><b>Log out everywhere</b><small>Sign out on all devices</small></span></button>
+</div>
+<div class="sx-group">
+<button type="button" class="sx-row dg" onclick="openDeleteAccount()"><span><b>Delete account</b><small>Removes your profile and posts for good</small></span></button>
+</div>
+</section>
     </div>
   </div>
 </div>
@@ -323,6 +338,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
         <div class="field"><label>Location</label><input id="eLoc" maxlength="30"><div class="char-count"><span id="eLocCount">0</span> / 30</div></div>
         <div class="field"><label>Website</label><input id="eWeb" maxlength="92" placeholder="example.com"><div class="char-count"><span id="eWebCount">0</span> / 92</div></div>
       </div>
+      <label class="st-sw hide" id="eBadgeRow"><span><b>Show checkmark</b><small>Display it next to your name</small></span><input type="checkbox" id="eBadge"><i></i></label>
       <div class="field"><label>Photo shape</label><div class="shape-pick" id="eShape">
         <button type="button" data-v="circle" onclick="setEditShape('circle')"><i class="s-circle"></i>Circle</button>
         <button type="button" data-v="rounded" onclick="setEditShape('rounded')"><i class="s-rounded"></i>Rounded</button>
@@ -336,6 +352,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

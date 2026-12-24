@@ -132,7 +132,8 @@ function getVerifyType(p) {
 }
 
 function verifyBadgeEl(p) {
-  const vt = getVerifyType(p);
+  if (!p || p.show_badge === false) return null;
+  const vt = getVerifyType(p) === 'none' && p.is_plus ? 'blue' : getVerifyType(p);
   if (vt === 'none') return null;
   const s = el('span', 'check check-' + (vt === 'gold' ? 'gold' : 'blue'));
   s.title = vt === 'gold' ? 'Verified organization' : 'Verified';
@@ -1067,6 +1068,7 @@ async function bootMain(uid) {
   showAuth(false);
   $('admBtn').classList.toggle('hide', !(me.is_admin || me.is_bug_tester));
   $('admLbl').textContent = me.is_admin ? 'Admin' : 'Tickets';
+  plusRefresh(); setTimeout(plusWatch, 800);
   applyOfficial();
   if (me.is_admin) refreshReportCount(); else setReportCount(0);
   refreshTicketCount();
@@ -1523,7 +1525,7 @@ function postEl(p, opts = {}) {
   };
   acts.appendChild(likeBtn);
 
-  { const canEdit = p === displayedPost && !getRepostOfId(displayedPost) && ((displayedPost.user_id === me.id && Date.now() - new Date(displayedPost.created_at) < 15 * 60e3) || me.is_admin);
+  { const canEdit = p === displayedPost && !getRepostOfId(displayedPost) && ((displayedPost.user_id === me.id && Date.now() - new Date(displayedPost.created_at) < (me.is_plus ? 60 : 15) * 60e3) || me.is_admin);
     if (canEdit) { const eb = el('button', 'edit-btn'); eb.title = 'Edit post'; eb.setAttribute('aria-label', 'Edit post'); eb.innerHTML = editIconSvg(); eb.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); }; acts.appendChild(eb); } }
   if (p.user_id === me.id || displayedPost.user_id === me.id || me.is_admin) {
     const db = el('button', 'del-btn');
@@ -2267,6 +2269,8 @@ function openEdit() {
   $('eBannerPreview').style.backgroundImage = me.banner_url ? `url("${me.banner_url}")` : '';
   $('eBannerClear').classList.toggle('hide', !me.banner_url);
   avatar(me, $('eAvatarPreview'), true); setEditShape(me.avatar_shape || 'circle');
+  $('eBadgeRow').classList.toggle('hide', !(me.is_plus || getVerifyType(me) !== 'none'));
+  $('eBadge').checked = me.show_badge !== false;
   $('editD').classList.remove('previewing'); setEditPreview(false);
   $('editD').showModal();
 }
@@ -2382,6 +2386,7 @@ $('eSave').onclick = async () => {
   const f = $('eFile').files[0]; if (f) { const u = await upl(f); if (u) av = u; }
   const bf = $('eBanner').files[0]; if (bf) { const u = await upl(bf); if (u) bn = u; }
   const patch = { display_name: $('eName').value.trim() || me.display_name, bio: $('eBio').value, avatar_url: av, banner_url: bn || null, location: $('eLoc').value.trim(), website: web ? webUrl(web) : '', avatar_shape: editShape };
+  if (!$('eBadgeRow').classList.contains('hide')) patch.show_badge = $('eBadge').checked;
   let { error } = await sb.from('profiles').update(patch).eq('id', me.id);
   if (error && /location|website|column|schema/i.test(error.message)) {
     delete patch.location; delete patch.website; delete patch.avatar_shape;
@@ -2507,8 +2512,8 @@ const tkId = n => '#' + String(n).padStart(3, '0');
 const isStaff = () => !!(me && (me.is_admin || me.is_bug_tester));
 
 function setSettingsTab(t) {
-  document.querySelectorAll('#settingsModal .set-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  document.querySelectorAll('#settingsModal .set-pane').forEach(p => p.classList.toggle('on', p.dataset.t === t));
+  document.querySelectorAll('#settingsModal .sx-nav button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('#settingsModal .sx-pane').forEach(p => p.classList.toggle('on', p.dataset.t === t));
 }
 
 function makeDlg(id) {
@@ -2618,7 +2623,7 @@ document.addEventListener('keydown', e => {
 ['txt', 'modalTxt'].forEach(id => {
   const t = $(id); if (!t) return;
   const c = el('div', 'char-count'); t.insertAdjacentElement('afterend', c);
-  const u = () => { if (isOfficial(me)) { c.textContent = ''; return; } const n = t.value.length; c.textContent = n >= 350 ? String(500 - n) : ''; c.classList.toggle('low', 500 - n <= 20); };
+  const u = () => { if (isOfficial(me)) { c.textContent = ''; return; } const n = t.value.length; c.textContent = n >= maxLen(me) - 150 ? String(maxLen(me) - n) : ''; c.classList.toggle('low', maxLen(me) - n <= 20); };
   t.addEventListener('input', u); setInterval(u, 500);
 });
 
@@ -2685,14 +2690,14 @@ function openAdminPostEditor(post, onSaved) {
   ta.value = initialBody;
   ta.rows = 5;
   ta.placeholder = 'Enter updated post text…';
-  if (!exemptLimit) ta.maxLength = 500;
+  if (!exemptLimit) ta.maxLength = maxLen(authorProfile);
   const countEl = el('div', 'ad-hint');
   const errEl = el('div', 'ad-prev bad hide');
   const charLen = str => [...String(str ?? '')].length;
   const syncCount = () => {
     const n = charLen(ta.value);
-    countEl.textContent = exemptLimit ? (n + ' characters (no limit for @drafts)') : (n + ' / 500');
-    countEl.classList.toggle('bad', !exemptLimit && n > 500);
+    countEl.textContent = exemptLimit ? (n + ' characters (no limit for @drafts)') : (n + ' / ' + maxLen(authorProfile));
+    countEl.classList.toggle('bad', !exemptLimit && n > maxLen(authorProfile));
   };
   ta.oninput = () => {
     if (!errEl.classList.contains('hide')) errEl.classList.add('hide');
@@ -2711,8 +2716,8 @@ function openAdminPostEditor(post, onSaved) {
         errEl.classList.remove('hide');
         return;
       }
-      if (!exemptLimit && len > 500) {
-        errEl.textContent = 'Post must be 500 characters or fewer.';
+      if (!exemptLimit && len > maxLen(authorProfile)) {
+        errEl.textContent = 'Post is too long.';
         errEl.classList.remove('hide');
         return;
       }
@@ -4329,7 +4334,8 @@ async function openInstall() {
 
 // ===== official account: no post limit + changelog posts =====
 const isOfficial = u => !!u && (u.handle || '').toLowerCase() === 'drafts';
-const cntText = n => isOfficial(me) ? String(n) : n + '/500';
+const maxLen = u => u && u.is_plus ? 1000 : 500;
+const cntText = n => isOfficial(me) ? String(n) : n + '/' + maxLen(me);
 const clState = { inline: false, modal: false };
 function setCl(modal, on) {
   clState[modal ? 'modal' : 'inline'] = on;
@@ -4341,7 +4347,7 @@ function toggleCl(modal) { setCl(modal, !clState[modal ? 'modal' : 'inline']); (
 function applyOfficial() {
   const off = isOfficial(me);
   ['clBtn', 'clBtnM'].forEach(id => $(id).classList.toggle('hide', !off));
-  ['txt', 'modalTxt'].forEach(id => { if (off) $(id).removeAttribute('maxlength'); else $(id).setAttribute('maxlength', '500'); });
+  ['txt', 'modalTxt'].forEach(id => { if (off) $(id).removeAttribute('maxlength'); else $(id).setAttribute('maxlength', maxLen(me)); });
   if (!off) { setCl(false, false); setCl(true, false); }
   $('cnt').textContent = cntText($('txt').value.length); $('modalCnt').textContent = cntText($('modalTxt').value.length);
 }
@@ -4461,9 +4467,9 @@ function openPostEditor(post) {
   const d = makeDlg('editPostD'), box = el('div', 'int-box');
   const h = el('div', 'int-head'); h.appendChild(el('strong', null, 'Edit post'));
   const x = el('button', 'icon-close'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = TK_X; x.onclick = () => d.close(); h.appendChild(x); box.appendChild(h);
-  const ta = el('textarea', 'edit-ta'); ta.value = post.body || ''; ta.maxLength = 500; ta.rows = 5; ta.setAttribute('aria-label', 'Post text');
-  const cnt = el('span', 'tk-m'); const upd = () => { cnt.textContent = ta.value.length + '/500'; }; ta.oninput = upd; upd();
-  const note = el('div', 'tk-m', me.is_admin && post.user_id !== me.id ? 'Editing as admin.' : 'Posts can be edited for 15 minutes after posting.');
+  const ta = el('textarea', 'edit-ta'); ta.value = post.body || ''; ta.maxLength = post.user_id === me.id ? Math.max(maxLen(me), (post.body || '').length) : 1000; ta.rows = 5; ta.setAttribute('aria-label', 'Post text');
+  const cnt = el('span', 'tk-m'); const upd = () => { cnt.textContent = ta.value.length + '/' + ta.maxLength; }; ta.oninput = upd; upd();
+  const note = el('div', 'tk-m', me.is_admin && post.user_id !== me.id ? 'Editing as admin.' : me.is_plus ? 'Posts can be edited for 1 hour after posting.' : 'Posts can be edited for 15 minutes after posting.');
   const save = el('button', 'tk-btn', 'Save'); save.type = 'button';
   save.onclick = async () => {
     const body = ta.value.trim();
@@ -4693,3 +4699,95 @@ async function mfaEnroll(box, back) {
     else if (bar.nextElementSibling !== tabs) bar.after(tabs);
   }).observe(head, { childList: true, subtree: true });
 })();
+
+/* ===== Drafts Plus ===== */
+// Drafts Plus: the popup, the request, and the owner's approval list
+async function plusRefresh() {
+  const n = $('plusCount');
+  if (!me || !me.is_admin) { n.classList.add('hide'); return; }
+  const { count } = await sb.from('plus_requests').select('user_id', { count: 'exact', head: true }).eq('status', 'pending');
+  n.textContent = count || 0; n.classList.toggle('hide', !count);
+}
+
+// header with a live preview of your own name wearing the checkmark
+function plusHero(title, text) {
+  return '<div class="plus-hero"><div class="plus-seal">' + ICONS.badgeBlue + '</div><h2>' + title + '</h2><p>' + text + '</p>' +
+    '<div class="plus-you"><b>' + esc(me.display_name || me.handle) + '</b><span class="check check-blue">' + ICONS.badgeBlue + '</span><small>@' + esc(me.handle) + '</small></div></div>';
+}
+const plusBtn = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+
+async function openPlus() {
+  if (!me) return;
+  const [{ data: fresh }, { data: req, error }] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', me.id).maybeSingle(),
+    sb.from('plus_requests').select('*').eq('user_id', me.id).maybeSingle()]);
+  if (error) return toast('Plus isn’t set up yet. Run update23.sql.', 'err');
+  if (fresh) { Object.assign(me, fresh); applyOfficial(); }
+  const d = makeDlg('plusD'), card = el('div', 'plus-card');
+  card.innerHTML = plusHero('Drafts Plus', 'One plan. Ask the owner, and it’s yours once approved.') +
+    '<ul>' + [['✓', 'Blue checkmark', 'Next to your name. Switch it off any time.'], ['¶', 'Longer posts', 'Up to 1,000 characters instead of 500.'], ['✎', 'More time to edit', '1 hour instead of 15 minutes.']]
+      .map(p => '<li><i>' + p[0] + '</i><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></li>').join('') + '</ul>';
+  const get = plusBtn('Get Plus', 'plus-go', () => askPlus());
+  if (me.is_plus) { get.textContent = 'You have Plus'; get.disabled = true; }
+  else if (req && req.status === 'pending') { get.textContent = 'Request sent'; get.disabled = true; }
+  card.append(plusBtn('✕', 'plus-x', () => d.close()), get);
+  if (me.is_admin) await plusAdmin(card);
+  d.append(card);
+  if (!d.open) d.showModal();
+}
+
+function askPlus() {
+  const d = makeDlg('plusD'), card = el('div', 'plus-card'), note = el('textarea', 'plus-note');
+  note.maxLength = 300; note.placeholder = 'Say something to the owner (optional)';
+  card.innerHTML = '<h2>Send your request</h2><p>The owner sees your name and this message.</p>';
+  const send = plusBtn('Send request', 'plus-go', async () => {
+    send.disabled = true;
+    const { error } = await sb.rpc('plus_request', { p_note: note.value });
+    if (error) { send.disabled = false; return toast(error.message, 'err'); }
+    toast('Request sent'); openPlus();
+  });
+  card.append(plusBtn('✕', 'plus-x', () => d.close()), note, send, plusBtn('Back', 'plus-back', openPlus));
+  d.append(card);
+}
+
+async function plusAdmin(card) {
+  const { data: rows } = await sb.from('plus_requests').select('*').neq('status', 'declined').order('created_at');
+  const ids = (rows || []).map(r => r.user_id);
+  const { data: people } = ids.length ? await sb.from('profiles').select('*').in('id', ids) : { data: [] };
+  card.append(el('h3', null, 'Requests and members'));
+  if (!ids.length) card.append(el('p', null, 'No requests yet.'));
+  (rows || []).forEach(r => {
+    const u = (people || []).find(p => p.id === r.user_id); if (!u) return;
+    const row = el('div', 'plus-row'), who = el('div'), decide = ok => async () => {
+      const { error } = await sb.rpc('plus_decide', { p_user: u.id, p_ok: ok });
+      if (error) return toast(error.message, 'err');
+      await plusRefresh(); openPlus();
+    };
+    who.append(el('b', null, '@' + u.handle), el('small', null, r.status === 'pending' ? r.note || 'No message' : 'Member'));
+    row.append(who);
+    if (r.status === 'pending') row.append(plusBtn('Approve', 'ok', decide(true)), plusBtn('Decline', '', decide(false)));
+    else row.append(plusBtn('Remove', '', decide(false)));
+    card.append(row);
+  });
+}
+
+// tells someone once when they've been given Plus (checked on load, then every 30 seconds)
+async function plusWatch() {
+  if (!me || document.hidden) return;
+  const uid = me.id, key = 'drafts_plus_told_' + uid;
+  const { data, error } = await sb.from('profiles').select('is_plus').eq('id', uid).maybeSingle();
+  if (error || !data || !me || me.id !== uid) return;
+  if (me.is_plus !== data.is_plus) { me.is_plus = data.is_plus; applyOfficial(); }
+  try {
+    if (!data.is_plus) return localStorage.removeItem(key);
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch (e) { return; }
+  const d = makeDlg('plusD'), card = el('div', 'plus-card');
+  card.innerHTML = plusHero('Welcome to Plus', 'You have been given the Plus subscription.');
+  card.append(plusBtn('Nice', 'plus-go', () => d.close()));
+  d.append(card);
+  if (!d.open) d.showModal();
+}
+setInterval(() => { plusWatch(); if (me && me.is_admin && !document.hidden) plusRefresh(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { plusWatch(); plusRefresh(); } });
