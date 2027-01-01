@@ -4553,7 +4553,13 @@ window.__acm=function(a){var all=L(),rows=[];
 })();
 ;
 // page-change slide for the main column and the admin page
-addEventListener('hashchange', () => ['.main', '#adminPage'].forEach(q => { const n = document.querySelector(q); if (!n) return; n.classList.remove('pg'); void n.offsetWidth; n.classList.add('pg'); }));
+// every button gives a small bounce when pressed, whatever CSS it has of its own
+addEventListener('click', e => {
+  const b = e.target.closest('button, .btn, [role=button]');
+  if (!b || b.disabled || !b.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const low = b.offsetWidth > 240 ? .98 : .9;
+  b.animate([{ scale: 1 }, { scale: low, offset: .3 }, { scale: 2 - low > 1.04 ? 1.04 : 2 - low, offset: .65 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
+}, true);
 
 // ===== v16 additions: edit post, alt text, muted words, server notifications, trending, data export =====
 function altInput(id, afterEl, hasFile) {
