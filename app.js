@@ -8,6 +8,8 @@ document.querySelectorAll('[data-brand-slot]').forEach(slot => slot.innerHTML = 
 
 const SUPABASE_URL = "https://pajasltjgebggwwlsjkb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_W0dEG2qWME1eUQq3ecTGYA_HruwYkEn";
+// read before createClient, which consumes and clears the URL fragment of a password-reset link
+let recovering = /type=recovery/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -93,8 +95,22 @@ function setAccentColor(val) {
 (function () { const g = $('accentSwatches'); ACCENTS.forEach(([k, n, c]) => { const b = el('button', 'swatch-btn'); b.type = 'button'; b.dataset.swatch = k; b.title = n; b.style.background = c; b.onclick = () => setAccentColor(k); g.appendChild(b); }); })();
 applyThemeState();
 
+function forgetAccount(id) {   // drop an account from the switcher once its session is gone
+  try { const a = JSON.parse(localStorage.getItem('accts')) || {}; delete a[id]; localStorage.setItem('accts', JSON.stringify(a)); } catch (e) {}
+}
+// clears everything that belongs to the signed-in person, so the next account on this device starts clean
+function resetSession() {
+  view = { t: 'all' }; profileTab = 'posts'; liveRendered = false; shownPage = '';
+  posts = []; likes = []; follows = []; extraPosts.clear(); threadTried.clear(); pendingNew.clear();
+  replyTo = null; quoteTarget = null; srvNotifs = []; srvNotifOk = false;
+  setAttachment(false, null); setAttachment(true, null);
+  $('txt').value = ''; $('modalTxt').value = ''; $('ctx').classList.add('hide'); updateQuotePreviews(); syncSend(false);
+  $('feed').textContent = ''; document.title = 'Drafts';
+}
+
 async function logoutUser() {
   clearTimeout(timer);
+  if (me) forgetAccount(me.id);
   closeSettings();
   closeCompose();
   closeFollowModal();
@@ -115,7 +131,9 @@ async function logoutUser() {
     }
   });
 
-  me = null;
+  me = null; booted = false;
+  resetSession();
+  history.replaceState(null, '', location.pathname + location.search);
   clearInterval(modTick); modSig = '';
   $('banView').classList.add('hide');
   setSignup(false);
@@ -419,6 +437,7 @@ function dmBadge() {
   const b = $('dmCount'); if (!b) return;
   const n = dm.convs.reduce((a, c) => a + (mySeat(c.id).muted ? 0 : dm.unread[c.id] || 0), 0);
   b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n);
+  updateTitle();
 }
 function dmPicker({ title, confirm: cta, exclude = [], grouping, onDone }) {
   const d = makeDlg('dmPick'), sel = new Set();
@@ -569,11 +588,14 @@ async function renderChat(R) {
   const ty = el('div', 'dm-typing hide'); ty.setAttribute('aria-live', 'polite'); form.insertBefore(ty, form.querySelector('.dm-bar')); dmTypeStart(cid, ty);
   dmEmojiInit(form.querySelector('.dm-emoji'), form.querySelector('.dm-emo'), ta);
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; go.disabled = !ta.value.trim(); dmTypeSend(cid, ta); };
+  let sending = false;
   const send = async img => {
-    const body = ta.value.trim(); if (!body && !img) return; go.disabled = true;
+    const body = ta.value.trim(); if ((!body && !img) || (sending && !img)) return; go.disabled = true; sending = true;
     const { data, error } = await sb.from('dm_messages').insert({ conversation_id: cid, body, image_url: img || null, reply_to: dm.replyTo ? dm.replyTo.id : null }).select().single();
+    sending = false;
     if (error) { dmErr(error); go.disabled = !ta.value.trim(); return; }
-    ta.value = ''; ta.style.height = 'auto'; dmReply(null); dmPush(data, true);
+    if (ta.value.trim() === body) { ta.value = ''; ta.style.height = 'auto'; } else go.disabled = false;   // keep anything typed while sending
+    dmReply(null); dmPush(data, true);
   };
   go.onclick = () => send();
   ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (ta.value.trim()) send(); } };
@@ -856,8 +878,8 @@ function startDMLive() {
       const m = pl.new; if (!dm.convs.some(c => c.id === m.conversation_id)) await loadDMs();
       const c = dm.convs.find(x => x.id === m.conversation_id); if (!c) return;
       c.last_message_at = m.created_at; c.last_preview = (m.body || 'Photo').slice(0, 80); dm.convs.sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
-      if (view.t === 'dm' && view.cid === c.id) { dmPush(m, m.sender_id === me.id); if (m.sender_id !== me.id) dmRead(c.id); }
-      else if (m.sender_id !== me.id) { dm.unread[c.id] = (dm.unread[c.id] || 0) + 1; if (!mySeat(c.id).muted) toast('New message from ' + (profilesById[m.sender_id]?.display_name || 'someone')); }
+      if (view.t === 'dm' && view.cid === c.id && (!document.hidden || m.sender_id === me.id)) { dmPush(m, m.sender_id === me.id); if (m.sender_id !== me.id) dmRead(c.id); }
+      else if (m.sender_id !== me.id) { if (view.t === 'dm' && view.cid === c.id) dmPush(m, false); dm.unread[c.id] = (dm.unread[c.id] || 0) + 1; if (!mySeat(c.id).muted) toast('New message from ' + (profilesById[m.sender_id]?.display_name || 'someone')); }
       dmBadge(); dmRefresh();
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'dm_messages' }, pl => { const x = dm.msgs.find(q => q.id === pl.new.id); if (x && pl.new.deleted_at) { Object.assign(x, pl.new); drawMsgs(); } })
@@ -877,6 +899,9 @@ function startDMLive() {
     })
     .subscribe();
 }
+
+// messages that arrived while the tab was in the background are read once you come back to the chat
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me && view.t === 'dm' && view.cid && dm.unread[view.cid]) dmRead(view.cid); });
 
 let admHook = null;
 function ensureLive() {
@@ -936,6 +961,7 @@ function setSignup(v){
   $('aSwap').textContent = v ? 'Already have an account? Sign in' : 'Create an account';
   $('aPass').autocomplete = v ? 'new-password' : 'current-password';
   $('aEmailLbl').textContent = v ? 'Email' : 'Email or username';
+  $('aForgot').classList.toggle('hide', v);
   showStep(1);
 }
 function showStep(n){
@@ -957,10 +983,34 @@ function showStep(n){
   form.classList.remove('slide', 'slide-back'); void form.offsetWidth; form.classList.add(back ? 'slide-back' : 'slide');
 }
 $('aBack').onclick = () => showStep(step - 1);
+$('aForgot').onclick = async () => {
+  const email = $('aEmail').value.trim(), err = $('aErr');
+  if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Type your email address above, then press “Forgot password?” again.'; $('aEmail').focus(); return; }
+  $('aForgot').disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('aForgot').disabled = false;
+  err.textContent = error ? error.message : 'If that address has an account, a reset link is on its way.';
+};
+function openPasswordModal() {
+  if (!me || $('pwModal')) return;
+  closeSettings();
+  const wrap = el('div'); wrap.id = 'pwModal';
+  const field = label => { const i = el('input', 'pw-in'); i.type = 'password'; i.placeholder = label; i.autocomplete = 'new-password'; i.setAttribute('aria-label', label); wrap.appendChild(i); return i; };
+  const a = field('New password'), b = field('Repeat new password'), err = el('div', 'pw-err'); wrap.appendChild(err);
+  mkModal(recovering ? 'Choose a new password' : 'Change password', wrap, [['Cancel', 'btn-outline', c => { recovering = false; c(); }], ['Save', 'btn-post', async (c, bt) => {
+    if (a.value.length < 6) { err.textContent = 'Password needs at least 6 characters.'; return; }
+    if (a.value !== b.value) { err.textContent = 'Those passwords don’t match.'; return; }
+    bt.disabled = true;
+    const { error } = await sb.auth.updateUser({ password: a.value });
+    if (error) { err.textContent = error.message; bt.disabled = false; return; }
+    recovering = false; c(); toast('Password changed');
+  }]]);
+  setTimeout(() => a.focus(), 60);
+}
 $('aPhoto').onchange = e => {
   const f = e.target.files[0];
   if (!f) return;
-  if (!f.type.startsWith('image/') || f.size > 3e6) { $('aErr').textContent = 'Pick an image under 3MB.'; return; }
+  if (!f.type.startsWith('image/')) { $('aErr').textContent = 'Pick an image file.'; return; }
   pickedPhoto = f;
   $('aPhotoPrev').style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
   $('aPhotoPrev').classList.add('has');
@@ -1039,7 +1089,7 @@ $('aGo').onclick = async () => {
   $('aGo').disabled = true;
   try { await authSubmit(); } finally { $('aGo').disabled = false; }
 };
-sb.auth.onAuthStateChange((_e,s)=>{ if(s) { if (booted && me && me.id===s.user.id) return; boot(s.user.id); } else { booted=false; me=null; if (liveCh) { sb.removeChannel(liveCh); liveCh=null; } if (dm.ch) { sb.removeChannel(dm.ch); dm.ch = null; } dmTypeStop(); dm.react = {}; dm.convs = []; dm.mem = {}; dm.unread = {}; dm.loaded = false; dm.split = null; dm.list = null; dm.msgs = []; dm.urls = {}; dm.replyTo = null; showAuth(true); clearInterval(modTick); modSig = ''; $('banView').classList.add('hide'); } });
+sb.auth.onAuthStateChange((_e,s)=>{ if (_e === 'PASSWORD_RECOVERY') { recovering = true; if (booted) setTimeout(openPasswordModal, 0); } if(s) { if (booted && me && me.id===s.user.id) return; boot(s.user.id); } else { booted=false; me=null; resetSession(); if (liveCh) { sb.removeChannel(liveCh); liveCh=null; } if (dm.ch) { sb.removeChannel(dm.ch); dm.ch = null; } dmTypeStop(); dm.react = {}; dm.convs = []; dm.mem = {}; dm.unread = {}; dm.loaded = false; dm.split = null; dm.list = null; dm.msgs = []; dm.urls = {}; dm.replyTo = null; showAuth(true); clearInterval(modTick); modSig = ''; $('banView').classList.add('hide'); } });
 
 let mfaBusy = null;   // uid being booted / verified: extra auth events for it must not start a second boot()
 async function boot(uid) {
@@ -1081,16 +1131,19 @@ async function bootMain(uid) {
   const meta=el('div','meta');
   meta.innerHTML=`<div style="font-weight:700;font-size:14px">${esc(me.display_name)}</div><div style="color:var(--muted);font-size:12px">@${esc(me.handle)}</div>`;
   pill.appendChild(meta);
+  restoreDraft();
   await load();
   handleRoute();
   clearTimeout(timer);
   ensureLive();
+  if (recovering) openPasswordModal();
 }
 
 /* ---- pagination: the feed loads a growing window of newest posts; likes are fetched only for loaded posts ---- */
 const POST_PAGE = 100, POST_SEL = '*, profiles!posts_user_id_fkey(*)';
 let postWindow = POST_PAGE, postsEnd = false, loadingMore = false;
-const extraPosts = new Map(), extraLikes = [], threadTried = new Set();
+const extraPosts = new Map(), threadTried = new Set(), threadPending = new Set();
+let loadSeq = 0, lastLoad = null, windowFloor = 0;
 const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at);
 async function fetchLikesFor(ids) {
   const chunks = []; for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
@@ -1109,7 +1162,11 @@ async function loadMorePosts() {
   }
 }
 async function ensureThread(id) {
-  if (!id || threadTried.has(id)) return; threadTried.add(id);
+  if (!id || threadTried.has(id)) return; threadTried.add(id); threadPending.add(id);
+  try { await fetchThread(id); }
+  finally { threadPending.delete(id); if (view.t === 'post' && view.postId === id) render(false); }
+}
+async function fetchThread(id) {
   const [a, r] = await Promise.all([
     sb.from('posts').select(POST_SEL).eq('id', id).maybeSingle(),
     sb.from('posts').select(POST_SEL).eq('parent_id', id).order('created_at', { ascending: false }).limit(100)
@@ -1125,10 +1182,18 @@ async function ensureThread(id) {
   if (!fresh.length) return;
   fresh.forEach(x => { if (!x.profiles && profilesById[x.user_id]) x.profiles = profilesById[x.user_id]; extraPosts.set(x.id, x); posts.push(x); });
   posts.sort(byNewest);
-  (await fetchLikesFor(fresh.map(x => x.id))).forEach(l => { extraLikes.push(l); if (!likes.some(q => q.post_id === l.post_id && q.user_id === l.user_id)) likes.push(l); });
-  if (view.t === 'post' && view.postId === id) render(false);
+  (await fetchLikesFor(fresh.map(x => x.id))).forEach(l => { if (!likes.some(q => q.post_id === l.post_id && q.user_id === l.user_id)) likes.push(l); });
 }
-async function load() {
+// posts that are needed but older than the loaded window (repost/quote sources, bookmarks, pins)
+async function fetchPostsByIds(ids) {
+  const chunks = []; for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
+  const res = await Promise.all(chunks.map(c => sb.from('posts').select(POST_SEL).in('id', c)));
+  return { data: res.flatMap(r => r.data || []), error: res.find(r => r.error)?.error || null };
+}
+function load() { const my = ++loadSeq; return (lastLoad = runLoad(my)); }
+async function runLoad(my) {
+  if (!me) return;
+  if (!liveRendered) showSkeleton();
   const [p,f,pr] = await Promise.all([
     sb.from('posts')
       .select(POST_SEL)
@@ -1137,16 +1202,25 @@ async function load() {
     sb.from('follows').select('*'),
     sb.from('profiles').select('*')
   ]);
-  const l = { data: await fetchLikesFor((p.data || []).map(x => x.id)) };
-  postsEnd = (p.data || []).length < postWindow;
+  if (my !== loadSeq) return lastLoad;   // a newer load is in flight: its answer wins
+  if (p.error || f.error || pr.error) {   // keep what's on screen instead of showing an empty site
+    if (!liveRendered) $('feed').textContent = '';
+    toast('Couldn’t load the latest posts. Check your connection.', 'err'); return;
+  }
+  await Promise.all([loadBookmarks(), loadBlocks(), loadPolls()]);
+  const recent = p.data || [];
+  const have = new Set(recent.map(x => String(x.id)));
+  const wanted = [...extraPosts.keys(), ...recent.map(getRepostOfId), ...recent.map(getQuoteOfId), ...bookmarkIds, ...(pr.data || []).map(u => u.pinned_post_id)];
+  const older = await fetchPostsByIds([...new Set(wanted.filter(Boolean).map(String))].filter(id => !have.has(id)));
+  const all = recent.concat(older.data);
+  const freshLikes = await fetchLikesFor(all.map(x => x.id));
+  if (my !== loadSeq || !me) return lastLoad;
+
+  postsEnd = recent.length < postWindow;
+  windowFloor = postsEnd || !recent.length ? 0 : new Date(recent[recent.length - 1].created_at).getTime();
   const prevIds = new Set(posts.map(x => x.id));
-  if (!liveRendered) showSkeleton();
-  posts = p.data || [];
-  extraPosts.forEach((v, k) => { if (!posts.some(x => x.id === k)) posts.push(v); });
-  posts.sort(byNewest);
-  if (myWords.length) posts = posts.filter(p => p.user_id === me.id || !wordMuted(p.body));
-  likes = l.data || [];
-  extraLikes.forEach(x => { if (!likes.some(q => q.post_id === x.post_id && q.user_id === x.user_id)) likes.push(x); });
+  extraPosts.clear(); older.data.forEach(x => extraPosts.set(x.id, x));
+  likes = freshLikes;
   follows = f.data || [];
   profilesById = {};
   profilesByHandle = {};
@@ -1154,14 +1228,16 @@ async function load() {
     if (u.id) profilesById[u.id] = u;
     if (u.handle) profilesByHandle[u.handle.toLowerCase()] = u;
   });
+  all.forEach(post => { if (!post.profiles && profilesById[post.user_id]) post.profiles = profilesById[post.user_id]; });
+  posts = all.filter(x => !isHiddenUser(x.user_id) && (x.user_id === me.id || !myWords.length || !wordMuted(x.body))).sort(byNewest);
+  if (!older.error) {   // a repost of something deleted, blocked or muted must not show up as the reposter's own words
+    const visible = new Set(posts.map(x => String(x.id)));
+    posts = posts.filter(x => !getRepostOfId(x) || visible.has(String(getRepostOfId(x))));
+  }
+  if (view.t === 'user' && view.u && profilesById[view.u.id]) view.u = profilesById[view.u.id];
   loadTrending(); loadNotifs();
-  posts.forEach(post => {
-    if (!post.profiles && post.user_id && profilesById[post.user_id]) {
-      post.profiles = profilesById[post.user_id];
-    }
-  });
-  await loadBookmarks(); await loadBlocks(); await loadPolls(); posts = posts.filter(p => !isHiddenUser(p.user_id) && (p.user_id === me.id || !myWords.length || !wordMuted(p.body))); renderTrending(); loadAnnouncement(); updateNotifBadge(); renderWhoToFollow();
-  if (liveRendered && (view.t === 'all' || view.t === 'following')) posts.forEach(x => { if (!prevIds.has(x.id) && x.user_id !== me.id && !x.parent_id) pendingNew.add(x.id); });
+  renderTrending(); loadAnnouncement(); updateNotifBadge(); renderWhoToFollow();
+  if (liveRendered && (view.t === 'all' || view.t === 'following')) recent.forEach(x => { if (!prevIds.has(x.id) && x.user_id !== me.id && !x.parent_id) pendingNew.add(x.id); });
   render(!liveRendered);
   liveRendered = true;
   updateMore();
@@ -1193,10 +1269,46 @@ function rich(box, text, linkClass = 'tag') {
       box.appendChild(a);
     } else if (/^[#@]\w+$/.test(s)) {
       const a=el('span', linkClass, s);
-      a.onclick=e=>{ e.stopPropagation(); s[0]==='#' ? (view={t:'tag',v:s},render()) : openProfile(s.slice(1).toLowerCase()); };
+      a.onclick=e=>{ e.stopPropagation(); s[0]==='#' ? openTag(s) : openProfile(s.slice(1).toLowerCase()); };
       box.appendChild(a);
     } else box.appendChild(document.createTextNode(s));
   });
+}
+
+const busyLikes = new Set();
+async function toggleLike(postId) {
+  if (busyLikes.has(postId)) return;
+  busyLikes.add(postId);
+  const liked = likes.some(x => x.post_id === postId && x.user_id === me.id);
+  // show it straight away; load() corrects it if the server disagrees
+  likes = liked ? likes.filter(x => !(x.post_id === postId && x.user_id === me.id)) : likes.concat({ post_id: postId, user_id: me.id, created_at: new Date().toISOString() });
+  render(false);
+  try {
+    const { error } = liked ? await sb.from('likes').delete().match({ user_id: me.id, post_id: postId }) : await sb.from('likes').insert({ user_id: me.id, post_id: postId });
+    if (error) toast(error.message, 'err');
+    await load();
+  } finally { busyLikes.delete(postId); }
+}
+async function toggleFollow(id) {
+  const isF = follows.some(x => x.follower === me.id && x.followee === id);
+  const { error } = isF ? await sb.from('follows').delete().match({ follower: me.id, followee: id }) : await sb.from('follows').insert({ follower: me.id, followee: id });
+  if (error) toast(error.message, 'err');
+  await load();
+}
+async function deletePost(id) {
+  if (!confirm('Delete post?')) return false;
+  const { error } = await sb.from('posts').delete().eq('id', id);
+  if (error) { toast(error.message, 'err'); return false; }
+  const m = getLocalMeta(); delete m[id]; localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
+  extraPosts.delete(id); posts = posts.filter(x => x.id !== id);
+  render(false); load();
+  return true;
+}
+const canEditPost = p => !getRepostOfId(p) && ((p.user_id === me.id && Date.now() - new Date(p.created_at) < (me.is_plus ? 60 : 15) * 60e3) || me.is_admin);
+async function startDM(userId) {
+  const res = await sb.rpc('dm_start', { other: userId });
+  if (res.error) return dmErr(res.error);
+  await loadDMs(); location.hash = '#/messages/' + res.data;
 }
 
 function startReplyTo(targetPost) {
@@ -1447,26 +1559,22 @@ function postEl(p, opts = {}) {
 
     const dLike = el('button', liked ? 'liked' : '');
     dLike.innerHTML = `${liked ? ICONS.heartFill : ICONS.heart}<span>${mineLikes.length||''}</span>`;
-    dLike.onclick = async e => {
-      e.stopPropagation();
-      if (liked) await sb.from('likes').delete().match({ user_id: me.id, post_id: displayedPost.id });
-      else await sb.from('likes').insert({ user_id: me.id, post_id: displayedPost.id });
-      load();
-    };
+    dLike.classList.add('like-btn');
+    dLike.onclick = e => { e.stopPropagation(); toggleLike(displayedPost.id); };
 
     actionsBar.append(dReply, dRepostWrap, dLike);
+
+    if (p === displayedPost && canEditPost(displayedPost)) {
+      const dEdit = el('button', 'edit-btn'); dEdit.title = 'Edit post'; dEdit.setAttribute('aria-label', 'Edit post'); dEdit.innerHTML = editIconSvg();
+      dEdit.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); };
+      actionsBar.appendChild(dEdit);
+    }
 
     if (p.user_id === me.id || displayedPost.user_id === me.id || me.is_admin) {
       const dDel = el('button', 'del-btn');
       dDel.innerHTML = ICONS.trash;
       dDel.title = 'Delete post';
-      dDel.onclick = async e => {
-        e.stopPropagation();
-        if (confirm('Delete post?')) {
-          await sb.from('posts').delete().eq('id', p.id);
-          goHome();
-        }
-      };
+      dDel.onclick = async e => { e.stopPropagation(); if (await deletePost(p.id)) goHome(); };
       actionsBar.appendChild(dDel);
     }
 
@@ -1517,30 +1625,17 @@ function postEl(p, opts = {}) {
 
   const likeBtn = el('button', liked ? 'liked' : '');
   likeBtn.innerHTML = `${liked ? ICONS.heartFill : ICONS.heart}<span>${mineLikes.length}</span>`;
-  likeBtn.onclick = async e => {
-    e.stopPropagation();
-    if (liked) await sb.from('likes').delete().match({ user_id: me.id, post_id: displayedPost.id });
-    else await sb.from('likes').insert({ user_id: me.id, post_id: displayedPost.id });
-    load();
-  };
+  likeBtn.classList.add('like-btn');
+  likeBtn.title = liked ? 'Unlike' : 'Like';
+  likeBtn.onclick = e => { e.stopPropagation(); toggleLike(displayedPost.id); };
   acts.appendChild(likeBtn);
 
-  { const canEdit = p === displayedPost && !getRepostOfId(displayedPost) && ((displayedPost.user_id === me.id && Date.now() - new Date(displayedPost.created_at) < (me.is_plus ? 60 : 15) * 60e3) || me.is_admin);
-    if (canEdit) { const eb = el('button', 'edit-btn'); eb.title = 'Edit post'; eb.setAttribute('aria-label', 'Edit post'); eb.innerHTML = editIconSvg(); eb.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); }; acts.appendChild(eb); } }
+  { if (p === displayedPost && canEditPost(displayedPost)) { const eb = el('button', 'edit-btn'); eb.title = 'Edit post'; eb.setAttribute('aria-label', 'Edit post'); eb.innerHTML = editIconSvg(); eb.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); }; acts.appendChild(eb); } }
   if (p.user_id === me.id || displayedPost.user_id === me.id || me.is_admin) {
     const db = el('button', 'del-btn');
     db.title = 'Delete post';
     db.innerHTML = ICONS.trash;
-    db.onclick = async e => {
-      e.stopPropagation();
-      if (confirm('Delete post?')) {
-        await sb.from('posts').delete().eq('id', p.id);
-        const m = getLocalMeta();
-        delete m[p.id];
-        localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
-        load();
-      }
-    };
+    db.onclick = e => { e.stopPropagation(); deletePost(p.id); };
     acts.appendChild(db);
   }
 
@@ -1653,9 +1748,7 @@ function openFollowModal(userId, mode) {
       fb.onclick = async e => {
         e.stopPropagation();
         fb.disabled = true;
-        if (isF) await sb.from('follows').delete().match({ follower: me.id, followee: otherId });
-        else await sb.from('follows').insert({ follower: me.id, followee: otherId });
-        await load();
+        await toggleFollow(otherId);
         openFollowModal(userId, mode);
       };
       row.appendChild(fb);
@@ -1702,7 +1795,7 @@ function renderPostDetail(feed, topbar) {
   ensureThread(view.postId);
   const rawTarget = posts.find(p => p.id === view.postId);
   if (!rawTarget) {
-    feed.appendChild(notFoundBox('This post doesn’t exist', 'It may have been deleted, or you can’t see it.'));
+    feed.appendChild(threadPending.has(view.postId) ? el('div', 'empty', 'Loading…') : notFoundBox('This post doesn’t exist', 'It may have been deleted, or you can’t see it.'));
     return;
   }
 
@@ -1746,7 +1839,7 @@ function renderPostDetail(feed, topbar) {
   qAv.onclick = null;
   const qInput = el('input');
   qInput.placeholder = 'Post your reply';
-  qInput.maxLength = 500;
+  qInput.maxLength = maxLen(me);
   const qBtn = el('button', 'quick-reply-btn', 'Reply');
   qBtn.disabled = true;
   if (quickDraft.id !== target.id) quickDraft = { id: target.id, text: '', file: null, focus: false };
@@ -1775,7 +1868,7 @@ function renderPostDetail(feed, topbar) {
   qFileIn.onchange = () => {
     const f = qFileIn.files[0]; qFileIn.value = '';
     if (!f) return;
-    if (!f.type.startsWith('image/') || f.size > 3e6) { alert('Image under 3MB only'); return; }
+    if (!f.type.startsWith('image/')) { alert('Pick an image file'); return; }
     quickDraft.file = f; showPrev(); refresh();
   };
   qBtn.onclick = async () => {
@@ -1829,7 +1922,7 @@ function render(animate = true) {
     return;
   }
   const feed = $('feed');
-  const page = [view.t, view.u?.id, view.postId, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : ''].join('|');
+  const page = [view.t, view.u?.id, view.postId, view.v, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : ''].join('|');
   // only a real page change animates; 80ms covers the click + hashchange double render
   const wasHome = /^(all|following)\|/.test(shownPage || '');
   if (animate) {
@@ -1911,11 +2004,12 @@ function render(animate = true) {
     } else {
       const isF = follows.some(x => x.follower === me.id && x.followee === u.id);
       const fb = el('button', isF ? 'btn-outline' : 'btn-follow', isF ? 'Following' : 'Follow');
-      fb.onclick = async () => {
-        if (isF) await sb.from('follows').delete().match({follower:me.id, followee:u.id});
-        else await sb.from('follows').insert({follower:me.id, followee:u.id});
-        load();
-      };
+      fb.onclick = () => { fb.disabled = true; toggleFollow(u.id); };
+      if (!uBanned && !isHiddenUser(u.id)) {
+        const msg = el('button', 'btn-outline', 'Message'); msg.type = 'button';
+        msg.onclick = async () => { msg.disabled = true; await startDM(u.id); msg.disabled = false; };
+        actions.appendChild(msg);
+      }
       actions.appendChild(fb);
       const mb = el('button', 'btn-outline more-btn2', '⋯'); mb.type = 'button';
       mb.onclick = e => { e.stopPropagation(); popMenu(mb, [
@@ -2029,17 +2123,17 @@ function render(animate = true) {
   if (view.t==='tag') {
     topbar.innerHTML = `
       <button class="back" onclick="goHome()" title="Back">${ICONS.arrowLeft}</button>
-      <div>${view.v}</div>
+      <div>${esc(view.v)}</div>
     `;
   }
 
   feed.textContent='';
   if (searchQuery && view.t === 'all') peopleResults(feed);
   const fol=new Set(follows.filter(x=>x.follower===me.id).map(x=>x.followee)); fol.add(me.id);
-  let top=posts.filter(p=>!p.parent_id);
+  let top=posts.filter(p=>!p.parent_id && new Date(p.created_at).getTime() >= windowFloor);
   if (isHomeFeed && !searchQuery) top = top.filter(p => !pendingNew.has(p.id));
   if (view.t==='following') top=top.filter(p=>fol.has(p.user_id));
-  if (view.t==='tag') top=posts.filter(p=>!p.parent_id && (p.body||'').toLowerCase().includes(view.v.toLowerCase()));
+  if (view.t==='tag') { const re = new RegExp(view.v + '(?!\\w)', 'i'); top = posts.filter(p => !p.parent_id && re.test(p.body || '')); }
   if (searchQuery) {
     top = top.filter(p =>
       (p.body||'').toLowerCase().includes(searchQuery) ||
@@ -2049,7 +2143,7 @@ function render(animate = true) {
   }
 
   if (!top.length) {
-    feed.appendChild(el('div','empty', searchQuery ? 'No results for “' + searchQuery + '”.' : view.t === 'following' ? 'Nothing here yet. Follow some people to see their posts.' : 'No posts yet. Say something.'));
+    feed.appendChild(el('div','empty', searchQuery ? 'No results for “' + searchQuery + '”.' : view.t === 'tag' ? 'No posts with ' + view.v + ' yet.' : view.t === 'following' ? 'Nothing here yet. Follow some people to see their posts.' : 'No posts yet. Say something.'));
     return;
   }
 
@@ -2138,6 +2232,11 @@ function goHome() {
   render();
 }
 function openMyProfile() { openProfile(me.handle); }
+function setNav(id) { document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.id === id)); }
+function openTag(tag) {
+  const h = '#/tag/' + encodeURIComponent(tag.replace(/^#/, ''));
+  if (location.hash === h) handleRoute(); else location.hash = h;
+}
 function openProfile(handle) {
   profileTab = 'posts';
   if (location.hash === '#/profile/' + handle) handleRoute(); else location.hash = '#/profile/' + handle;
@@ -2150,6 +2249,7 @@ function openPostDetail(postId) {
 }
 
 async function handleRoute() {
+  if (!me || !booted) return;   // signed out or locked out: nothing to draw
   const hash = location.hash.slice(1);
   if (adminRoute(hash)) { shownPage = ''; return; }
   if (hash === '/notifications') { ntView = ntSeen(); view = { t: 'notifs' }; document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active')); $('navNotifs').classList.add('active'); render(); return; }
@@ -2164,7 +2264,14 @@ async function handleRoute() {
     render();
     return;
   }
+  if (hash === '/bookmarks') { view = { t: 'bookmarks' }; setNav('navBookmarks'); render(); return; }
+  if (hash.startsWith('/tag/')) {
+    const name = (hash.slice(5).match(/^[\w%]*/) || [''])[0];
+    let v = name; try { v = decodeURIComponent(name); } catch (e) {}
+    view = { t: 'tag', v: '#' + v.replace(/\W/g, '') }; setNav(''); render(); window.scrollTo(0, 0); return;
+  }
   if (hash.startsWith('/post/')) {
+    setNav('');
     const postId = hash.replace('/post/', '');
     view = { t: 'post', postId };
     render();
@@ -2174,10 +2281,12 @@ async function handleRoute() {
     const handle = hash.replace('/profile/', '').toLowerCase();
     let data = null;
     try { const r = await sb.from('profiles').select('*').ilike('handle', handle.replace(/[\\%_]/g, '\\$&')).maybeSingle(); data = r.data; } catch (e) {}
-    if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) { view = { t: 'user', u: data }; render(); return; }
+    if (!me || location.hash.slice(1) !== hash) return;   // moved on while the profile was loading
+    if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) { setNav(data.id === me.id ? 'navProfile' : ''); view = { t: 'user', u: data }; render(); return; }
     document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
     view = { t: 'missing' }; render(); return;
   }
+  setNav('navHome');
   if (hash === '/following') { view = { t: 'following' }; render(); return; }
   if (hash === '' && localStorage.getItem('drafts_home_tab') === 'following') { history.replaceState(null, '', '#/following'); view = { t: 'following' }; render(); return; }
   view = { t: 'all' };
@@ -2194,8 +2303,7 @@ function openCompose(opts = {}) {
   $('modalTxt').value = '';
   $('modalCnt').textContent = cntText(0);
   $('modalSend').disabled = !quoteTarget;
-  modalPending = null;
-  $('modalFileName').textContent = ''; altInput('modalAlt', $('modalFileName'), false);
+  setAttachment(true, null);
 
   if (replyTo) {
     $('modalCtx').textContent = 'Replying to @' + (replyTo.profiles?.handle || 'user') + ' · tap to cancel';
@@ -2209,7 +2317,11 @@ function openCompose(opts = {}) {
 }
 
 function closeCompose() {
+  if ($('composeModal').classList.contains('hide')) return;
   $('composeModal').classList.add('hide');
+  // an abandoned reply or quote must not attach itself to the next post
+  replyTo = null; quoteTarget = null;
+  $('ctx').classList.add('hide'); updateQuotePreviews(); syncSend(false);
 }
 
 function openSettings() {
@@ -2296,24 +2408,52 @@ $('eBannerClear').onclick = e => { e.preventDefault(); bannerGone = true; $('eBa
 $('eName').addEventListener('input', () => { $('eNameCount').textContent = $('eName').value.length; });
 $('eBio').addEventListener('input', () => { $('eBioCount').textContent = $('eBio').value.length; });
 
+function syncSend(modal) {   // text, a photo or a quote is enough to post
+  $(modal ? 'modalSend' : 'send').disabled = !$(modal ? 'modalTxt' : 'txt').value.trim() && !quoteTarget && !(modal ? modalPending : pending);
+}
+function setAttachment(modal, file) {
+  if (modal) modalPending = file; else pending = file;
+  const box = $(modal ? 'modalFileName' : 'pName');
+  box.textContent = file ? file.name : '';
+  if (file) {
+    const x = el('button', 'att-x', '✕'); x.type = 'button'; x.title = 'Remove photo'; x.setAttribute('aria-label', 'Remove photo');
+    x.onclick = () => setAttachment(modal, null); box.appendChild(x);
+  } else $(modal ? 'modalFile' : 'pFile').value = '';
+  altInput(modal ? 'modalAlt' : 'pAlt', box, !!file);
+  syncSend(modal);
+}
 $('txt').oninput = () => {
   $('cnt').textContent = cntText($('txt').value.length);
-  $('send').disabled = !$('txt').value.trim() && !quoteTarget;
+  syncSend(false);
 };
 $('modalTxt').oninput = () => {
   $('modalCnt').textContent = cntText($('modalTxt').value.length);
-  $('modalSend').disabled = !$('modalTxt').value.trim() && !quoteTarget;
+  syncSend(true);
 };
+// unsent home composer text, kept per account
+const draftKey = () => 'drafts_draft:' + me.id;
+function saveDraft() {
+  if (!me) return;
+  try { $('txt').value ? localStorage.setItem(draftKey(), $('txt').value) : localStorage.removeItem(draftKey()); } catch (e) {}
+}
+function restoreDraft() {
+  if ($('txt').value) return;
+  let d = '';
+  try { d = localStorage.getItem(draftKey()) || localStorage.getItem('draft_txt') || ''; localStorage.removeItem('draft_txt'); } catch (e) {}
+  if (d) { $('txt').value = d; $('txt').dispatchEvent(new Event('input')); }
+}
+$('txt').addEventListener('input', saveDraft);
 $('ctx').onclick = () => {
   replyTo = null;
   $('ctx').classList.add('hide');
-  $('send').disabled = !$('txt').value.trim() && !quoteTarget;
+  syncSend(false);
 };
-$('pFile').onchange = e => { pending = e.target.files[0]||null; $('pName').textContent = pending ? pending.name : ''; altInput('pAlt', $('pName'), !!pending); };
-$('modalFile').onchange = e => { modalPending = e.target.files[0]||null; $('modalFileName').textContent = modalPending ? modalPending.name : ''; altInput('modalAlt', $('modalFileName'), !!modalPending); };
+$('pFile').onchange = e => setAttachment(false, e.target.files[0] || null);
+$('modalFile').onchange = e => setAttachment(true, e.target.files[0] || null);
 
 async function doPost(body, file, isModal=false) {
   const btn = isModal ? $('modalSend') : $('send');
+  if (!body.trim() && !file && !quoteTarget) return;
   btn.disabled = true;
   const wasCl = isOfficial(me) && (isModal ? clState.modal : clState.inline);
   if (wasCl && body.trim()) { body = '```changelog\n' + body.trim() + '\n```'; setCl(isModal, false); }
@@ -2354,9 +2494,8 @@ async function doPost(body, file, isModal=false) {
     else {
       $('txt').value = '';
       $('cnt').textContent = cntText(0);
-      pending = null;
-      $('pFile').value = '';
-      $('pName').textContent = ''; altInput('pAlt', $('pName'), false);
+      saveDraft();
+      setAttachment(false, null);
     }
     replyTo = null;
     quoteTarget = null;
@@ -2371,7 +2510,19 @@ async function doPost(body, file, isModal=false) {
 $('send').onclick = () => doPost($('txt').value, pending, false);
 $('modalSend').onclick = () => doPost($('modalTxt').value, modalPending, true);
 
+// phone photos are often over the 3MB limit: scale them down in the browser first (GIFs are left alone)
+async function shrinkImage(file) {
+  if (file.size <= 3e6 || !file.type.startsWith('image/') || /gif|svg/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch (e) { return file; }
+}
 async function upl(file) {
+  file = await shrinkImage(file);
   if (!file.type.startsWith('image/') || file.size > 3e6) {
     alert('Image under 3MB only');
     return null;
@@ -2466,7 +2617,7 @@ function openDeleteAccount() {
     bt.disabled = true;
     const { error } = await sb.rpc('delete_my_account');
     if (error) { err.textContent = error.message; bt.disabled = false; return; }
-    await sb.auth.signOut(); location.hash = ''; location.reload();
+    forgetAccount(me.id); await sb.auth.signOut(); location.hash = ''; location.reload();
   }]]);
 }
 function attachMentions(ta) {
@@ -2544,12 +2695,7 @@ async function toggleBookmark(id) {
   if (view.t === 'bookmarks') render(false);
 }
 function openBookmarks() {
-  if (location.hash) history.pushState(null, '', location.pathname + location.search);
-  adminHide();
-  view = { t: 'bookmarks' };
-  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-  $('navBookmarks').classList.add('active');
-  render();
+  if (location.hash === '#/bookmarks') handleRoute(); else location.hash = '#/bookmarks';
 }
 function copyPostLink(id) {
   const url = location.href.split('#')[0] + '#/post/' + id;
@@ -2617,10 +2763,8 @@ async function pinPost(id) {
   load();
 }
 document.addEventListener('keydown', e => {
-  const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+  const t = e.target;
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (t.id === 'txt' || t.id === 'modalTxt')) { e.preventDefault(); $(t.id === 'txt' ? 'send' : 'modalSend').click(); return; }
-  if (typing || e.ctrlKey || e.metaKey || e.altKey || !me) return;
-  if (e.key === 'n') { e.preventDefault(); openCompose(); } else if (e.key === '/') { e.preventDefault(); $('searchInput').focus(); }
 });
 
 // character counters on the composers
@@ -3680,17 +3824,20 @@ async function adReports(pane, quiet) {
     const bar = el('div', 'ad-chips'); bar.style.marginTop = '0';
     [['open', 'Open'], ['resolved', 'Resolved']].forEach(([k, l]) => { const c = el('button', 'ad-chip' + (adm.rf === k ? ' on' : ''), l + ' ' + all.filter(r => !!r.resolved === (k === 'resolved')).length); c.type = 'button'; c.onclick = () => { adm.rf = k; adReports(pane, true); }; bar.appendChild(c); });
     frag.appendChild(bar);
-    const inSt = all.filter(r => !!r.resolved === (adm.rf === 'resolved')), reasons = [...new Set(inSt.map(r => r.reason).filter(Boolean))];
+    const kind = r => (r.reason || '').split(':')[0];   // group by category, not by each reporter's note
+    const inSt = all.filter(r => !!r.resolved === (adm.rf === 'resolved')), reasons = [...new Set(inSt.map(kind).filter(Boolean))];
+    const missing = [...new Set(inSt.map(r => r.post_id).filter(id => id && !posts.some(x => x.id === id)))];
+    const older = missing.length ? (await fetchPostsByIds(missing)).data : [];
     if (adm.rr !== 'all' && !reasons.includes(adm.rr)) adm.rr = 'all';
     if (reasons.length > 1) {
       const rb = el('div', 'ad-chips'); rb.style.marginTop = '0';
       [['all', 'All reasons'], ...reasons.map(x => [x, x])].forEach(([k, l]) => { const c = el('button', 'ad-chip' + (adm.rr === k ? ' on' : ''), l); c.type = 'button'; c.onclick = () => { adm.rr = k; adReports(pane, true); }; rb.appendChild(c); });
       frag.appendChild(rb);
     }
-    const rows = inSt.filter(r => adm.rr === 'all' || r.reason === adm.rr), list = el('div', 'adx-list'); frag.appendChild(list);
+    const rows = inSt.filter(r => adm.rr === 'all' || kind(r) === adm.rr), list = el('div', 'adx-list'); frag.appendChild(list);
     if (!rows.length) frag.appendChild(adEmpty(adm.rf === 'open' ? 'All clear' : 'Nothing resolved yet', adm.rf === 'open' ? 'No reports waiting for review.' : ''));
     rows.forEach(r => {
-      const post = r.post_id && posts.find(x => x.id === r.post_id), tp = r.profile_id && profilesById[r.profile_id];
+      const post = r.post_id && (posts.find(x => x.id === r.post_id) || older.find(x => x.id === r.post_id)), tp = r.profile_id && profilesById[r.profile_id];
       const c = el('div', 'ad-card'), h = el('div', 'ad-row'); h.append(adTag(r.post_id ? 'Post' : 'Profile', 'acc'), el('span', 'ad-t', r.reason), el('span', 'ad-m', ago(r.created_at))); c.appendChild(h);
       c.appendChild(el('div', 'ad-quote', post ? '“' + (post.body || '').slice(0, 220) + '”\n— @' + (post.profiles?.handle || '?') : tp ? '@' + tp.handle + ' (' + tp.display_name + ')' : 'This target is no longer available.'));
       c.appendChild(el('div', 'ad-m', 'Reported by ' + who(r.reporter_id)));
@@ -4129,6 +4276,11 @@ function updateNotifBadge() {
   const n = view.t === 'notifs' ? 0 : buildNotifs().filter(x => srvNotifOk ? x.unread : x.t > ntSeen()).length, changed = b.textContent !== String(n);
   b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hide', !n);
   if (changed && n) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+  updateTitle();
+}
+function updateTitle() {   // unread count in the browser tab
+  const n = ['notifCount', 'dmCount'].reduce((a, id) => a + ($(id).classList.contains('hide') ? 0 : parseInt($(id).textContent, 10) || 0), 0);
+  document.title = n ? '(' + n + ') Drafts' : 'Drafts';
 }
 let notifTab = 'all';
 const NT_SVG = d => '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
@@ -4156,7 +4308,7 @@ function renderNotifs(feed, tabs, topbar) {
 const visibleUser = u => !isCurrentlyBanned(u) && !u.under_review && !(u.is_hidden && !me.is_admin && u.id !== me.id) && !isHiddenUser(u.id);
 function followBtn(u) {
   const isF = follows.some(x => x.follower === me.id && x.followee === u.id), b = el('button', isF ? 'btn-outline' : 'btn-follow', isF ? 'Following' : 'Follow');
-  b.onclick = async e => { e.stopPropagation(); b.disabled = true; if (isF) await sb.from('follows').delete().match({ follower: me.id, followee: u.id }); else await sb.from('follows').insert({ follower: me.id, followee: u.id }); load(); };
+  b.onclick = e => { e.stopPropagation(); b.disabled = true; toggleFollow(u.id); };
   return b;
 }
 function personRow(u) {
@@ -4177,7 +4329,7 @@ function renderWhoToFollow() {
   box.classList.toggle('hide', !c.length); box.textContent = ''; box.appendChild(el('h3', null, 'Who to follow')); c.forEach(u => box.appendChild(personRow(u)));
 }
 document.addEventListener('keydown', e => {   // "/" focuses search, "n" starts a new post
-  if (!me || e.metaKey || e.ctrlKey || e.altKey || $('appView').classList.contains('hide') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector('dialog[open]')) return;
+  if (!me || e.metaKey || e.ctrlKey || e.altKey || $('appView').classList.contains('hide') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector('dialog[open], .modal-backdrop:not(.hide)')) return;
   if (e.key === '/') { e.preventDefault(); $('searchInput').focus(); } else if (e.key === 'n') { e.preventDefault(); openCompose(); }
 });
 document.addEventListener('click', e => {      // little pop on post action icons
@@ -4206,10 +4358,12 @@ let myMutes = new Set(), myBlocks = new Set(), blockedMe = new Set();
 let myWords = [], _wRe = [], _wSrc = '', srvNotifs = [], srvNotifOk = false;
 const isHiddenUser = id => myMutes.has(id) || myBlocks.has(id) || blockedMe.has(id);
 async function loadBlocks() {
-  myMutes = new Set(); myBlocks = new Set(); blockedMe = new Set();
   try {
-    const { data } = await sb.from('user_blocks').select('*');
-    (data || []).forEach(r => { if (r.user_id === me.id) (r.kind === 'block' ? myBlocks : myMutes).add(r.target_id); else if (r.kind === 'block') blockedMe.add(r.user_id); });
+    const { data, error } = await sb.from('user_blocks').select('*');
+    if (!error && me) {
+      myMutes = new Set(); myBlocks = new Set(); blockedMe = new Set();
+      (data || []).forEach(r => { if (r.user_id === me.id) (r.kind === 'block' ? myBlocks : myMutes).add(r.target_id); else if (r.kind === 'block') blockedMe.add(r.user_id); });
+    }
   } catch (e) {}
   try { const { data } = await sb.from('muted_words').select('word'); myWords = (data || []).map(r => r.word); } catch (e) { myWords = []; }
 }
@@ -4417,12 +4571,6 @@ function renderBody(box, text, authorId) {
 var $=function(i){return document.getElementById(i)};
 // lazy-load all images
 new MutationObserver(function(m){m.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType!==1)return;(n.tagName==='IMG'?[n]:n.querySelectorAll('img')).forEach(function(i){if(!i.loading)i.loading='lazy';i.decoding='async'})})})}).observe(document.body,{childList:true,subtree:true});
-// composer: char counter + draft autosave
-var t=$('txt');
-if(t){var K='draft_txt',up=function(){try{t.value?localStorage.setItem(K,t.value):localStorage.removeItem(K)}catch(e){}};
- try{var d=localStorage.getItem(K);if(d){t.value=d;t.dispatchEvent(new Event('input'))}}catch(e){}
- t.addEventListener('input',up);up();
- t.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){var b=document.querySelector('.btn-post');b&&b.click()}});}
 // back-to-top button
 var b=document.createElement('button');b.id='bt';b.textContent='\u2191 Top';b.onclick=function(){scrollTo({top:0,behavior:'smooth'})};document.body.appendChild(b);
 addEventListener('scroll',function(){b.style.display=scrollY>900?'block':'none'},{passive:true});
@@ -4430,11 +4578,10 @@ addEventListener('scroll',function(){b.style.display=scrollY>900?'block':'none'}
 var cur=-1;
 addEventListener('keydown',function(e){
  var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a&&a.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!me||$('appView').classList.contains('hide')||document.querySelector('dialog[open], .modal-backdrop:not(.hide)'))return;
  var k=e.key;
- if(k==='n'){e.preventDefault();(typeof openCompose==='function')&&openCompose()}
- else if(k==='/'){var s=document.querySelector('.search input');if(s){e.preventDefault();s.focus()}}
- else if(k==='j'||k==='k'){var p=[].slice.call(document.querySelectorAll('#feed .post'));if(!p.length)return;cur=Math.max(0,Math.min(p.length-1,cur+(k==='j'?1:-1)));p.forEach(function(x){x.style.outline=''});p[cur].style.outline='1px solid var(--accent)';p[cur].scrollIntoView({block:'center',behavior:'smooth'})}
- else if(k==='l'){var q=document.querySelectorAll('#feed .post')[cur],h=q&&q.querySelector('[onclick*="ike"]');h&&h.click()}
+ if(k==='j'||k==='k'){var p=[].slice.call(document.querySelectorAll('#feed .post'));if(!p.length)return;cur=Math.max(0,Math.min(p.length-1,cur+(k==='j'?1:-1)));p.forEach(function(x){x.style.outline=''});p[cur].style.outline='1px solid var(--accent)';p[cur].scrollIntoView({block:'center',behavior:'smooth'})}
+ else if(k==='l'){var q=document.querySelectorAll('#feed .post')[cur],h=q&&q.querySelector('.like-btn');h&&h.click()}
 });
 })();
 ;
@@ -4523,17 +4670,20 @@ function buildWordsSection(box) {
 const ntFresh = new Set();
 async function loadNotifs() {
   if (!me) return;
+  const ids = () => srvNotifs.map(r => r.id).join();
+  const before = ids();
   try {
     const { data, error } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
     if (error) throw error; srvNotifs = data || []; srvNotifOk = true;
   } catch (e) { srvNotifOk = false; }
   updateNotifBadge();
+  if (me && view.t === 'notifs' && ids() !== before) render(false);
 }
 function buildNotifs() {
   if (!srvNotifOk) return buildNotifsLocal();
   if (view.t !== 'notifs') ntFresh.clear(); else srvNotifs.forEach(r => { if (!r.read_at) ntFresh.add(r.id); });
   return srvNotifs.map(r => ({ id: r.id, k: r.kind, u: r.actor, p: r.post_id ? (posts.find(x => x.id === r.post_id) || { id: r.post_id, body: '' }) : null, t: new Date(r.created_at).getTime(), unread: !r.read_at }))
-    .filter(n => profilesById[n.u] && !isHiddenUser(n.u));
+    .filter(n => NT_TYPES[n.k] && (n.k === 'follow' || n.p) && profilesById[n.u] && !isHiddenUser(n.u));
 }
 
 let trendRows = null;

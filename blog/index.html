@@ -188,7 +188,7 @@ const KINDS = { changelog: 'Changelog', update: 'Update', announcement: 'Announc
 
 /* theme: follows what you picked in Drafts (same site) */
 (function () {
-  const A = { orange:['#f97316','249,115,22','#fb923c','#ea580c'], purple:['#a855f7','168,85,247','#c084fc','#7e22ce'], red:['#ef4444','239,68,68','#f87171','#dc2626'], green:['#22c55e','34,197,94','#4ade80','#16a34a'], pink:['#ec4899','236,72,153','#f472b6','#db2777'], teal:['#14b8a6','20,184,166','#2dd4bf','#0d9488'], yellow:['#eab308','234,179,8','#facc15','#ca8a04'], indigo:['#6366f1','99,102,241','#818cf8','#4f46e5'] };
+  const A = { orange:['#f97316','249,115,22','#fb923c','#ea580c'], purple:['#a855f7','168,85,247','#c084fc','#7e22ce'], red:['#ef4444','239,68,68','#f87171','#dc2626'], green:['#22c55e','34,197,94','#4ade80','#16a34a'], pink:['#ec4899','236,72,153','#f472b6','#db2777'], teal:['#14b8a6','20,184,166','#2dd4bf','#0d9488'], yellow:['#eab308','234,179,8','#facc15','#ca8a04'], indigo:['#6366f1','99,102,241','#818cf8','#4f46e5'], ocean:['#0284c7','2,132,199','#0ea5e9','#0369a1'], cyan:['#06b6d4','6,182,212','#22d3ee','#0891b2'], emerald:['#10b981','16,185,129','#34d399','#059669'], lime:['#84cc16','132,204,22','#a3e635','#65a30d'], amber:['#f59e0b','245,158,11','#fbbf24','#d97706'], coral:['#ff6b57','255,107,87','#ff8a7a','#e5533f'], rose:['#f43f5e','244,63,94','#fb7185','#e11d48'], fuchsia:['#d946ef','217,70,239','#e879f9','#c026d3'], violet:['#8b5cf6','139,92,246','#a78bfa','#7c3aed'], slate:['#94a3b8','148,163,184','#cbd5e1','#64748b'], sand:['#c08a5b','192,138,91','#d4a57a','#a87244'] };
   let t = 'blue', a = 'blue';
   try { t = localStorage.getItem('drafts_theme') || localStorage.getItem('theme') || 'blue'; a = localStorage.getItem('drafts_accent') || 'blue'; } catch (e) {}
   const h = document.documentElement;
@@ -248,7 +248,9 @@ async function setUser(u) {
   $('me').innerHTML = u ? `<div class="u">${av(me && me.handle, me && me.avatar_url)}<div class="t"><b>${esc((me && (me.display_name || me.handle)) || 'Signed in')}</b><small>${me ? '@' + esc(me.handle) : ''}</small></div></div><button class="out" id="outBtn">Sign out</button>` : '<button class="btn pri" id="inBtn">Sign in</button>';
   await load(); route();
 }
-sb.auth.onAuthStateChange((_e, s) => setTimeout(() => setUser(s && s.user), 0));
+// token refreshes and tab focus fire this too: only redraw when the person changes, or a half-written post is lost
+let seenUser;
+sb.auth.onAuthStateChange((_e, s) => setTimeout(() => { const id = (s && s.user.id) || null; if (id === seenUser) return; seenUser = id; setUser(s && s.user); }, 0));
 
 /* views */
 let q = '';

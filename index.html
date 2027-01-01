@@ -18,7 +18,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -94,6 +94,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
     </div>
     <div class="err" id="aErr" role="alert"></div>
     <button type="button" class="signin-go" id="aGo">Sign in</button>
+    <button type="button" class="signin-back" id="aForgot">Forgot password?</button>
     <button type="button" class="signin-back hide" id="aBack">Back</button>
     <button type="button" class="signin-swap" id="aSwap">Create an account</button>
   </div></main>
@@ -287,6 +288,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <section class="sx-pane" data-t="privacy"><h3>Privacy and security</h3>
 <div class="sx-group">
 <button type="button" class="sx-row" onclick="closeSettings(); openBlocked()"><span><b>Muted and blocked</b><small>Manage who you don’t see</small></span></button>
+<button type="button" class="sx-row" onclick="openPasswordModal()"><span><b>Password</b><small>Change your password</small></span></button>
 <button type="button" class="sx-row" onclick="closeSettings(); open2FA()"><span><b>Two-factor authentication</b><small>Ask for an app code when logging in</small></span></button>
 </div>
 </section>
@@ -352,6 +354,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
