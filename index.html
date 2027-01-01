@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 </head>
 <body>
 
@@ -168,12 +168,13 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 </div>
 
 <!-- Compose Modal -->
-<div id="composeModal" class="modal-backdrop hide" onclick="if(event.target===this) closeCompose()">
+<div id="composeModal" class="modal-backdrop hide" onclick="if(event.target===this) dismissCompose()">
   <div class="modal compose" role="dialog" aria-label="Compose post">
     <div class="modal-header">
-      <button type="button" class="icon-close" onclick="closeCompose()" title="Close">
+      <button type="button" class="icon-close" onclick="dismissCompose()" title="Close">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
+      <button type="button" class="drafts-open" id="draftsBtn" onclick="openDrafts()">Drafts</button>
     </div>
     <div class="modal-body">
       <div id="modalReplyTo"></div>
@@ -311,6 +312,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>

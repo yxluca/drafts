@@ -2230,7 +2230,9 @@ function openDrawer() {
   bg.appendChild(d); document.body.appendChild(bg);
 }
 
+let draftId = null, draftText = '';   // the saved draft that is open in the composer, if any
 function openCompose(opts = {}) {
+  draftId = null; draftText = '';
   replyTo = opts.replyTarget || null;
   quoteTarget = opts.quote || null;
   updateQuotePreviews();
@@ -2249,6 +2251,7 @@ function openCompose(opts = {}) {
   let saved = '';
   try { saved = !replyTo && !quoteTarget ? localStorage.getItem('drafts_modal:' + me.id) || '' : ''; } catch (e) {}
   $('modalTxt').value = saved;
+  $('draftsBtn').classList.toggle('hide', !!(replyTo || quoteTarget));
   $('modalTxt').placeholder = replyTo ? 'Post your reply' : quoteTarget ? 'Add a comment' : 'What’s happening?';
   $('modalSend').textContent = replyTo ? 'Reply' : 'Post';
   setAttachment(true, null);
@@ -2265,6 +2268,72 @@ function closeCompose() {
   }
   replyTo = null; quoteTarget = null;
   updateQuotePreviews(); syncSend(false);
+}
+
+// ===== saved drafts (text only; each person sees their own) =====
+const draftsErr = e => toast(/post_drafts|schema cache/i.test(e.message) ? 'Run update27.sql in the Supabase SQL editor first.' : e.message, 'err');
+const draftDirty = () => !replyTo && !quoteTarget && !!$('modalTxt').value.trim() && $('modalTxt').value !== draftText;
+
+async function storeDraft() {
+  const body = $('modalTxt').value, row = { body, updated_at: new Date().toISOString() };
+  let r = draftId ? await sb.from('post_drafts').update(row).eq('id', draftId).select('id') : null;
+  if (!r || (!r.error && !r.data.length)) r = await sb.from('post_drafts').insert(row).select('id');   // new, or deleted on another device
+  if (r.error) { draftsErr(r.error); return false; }
+  draftId = r.data[0].id; draftText = body;
+  return true;
+}
+
+// closing by hand asks first; closeCompose() alone is for sign-out and after posting
+async function dismissCompose() {
+  if ($('composeModal').classList.contains('hide')) return;
+  if (!draftDirty()) {
+    if (!replyTo && !quoteTarget) $('modalTxt').value = '';
+    return closeCompose();
+  }
+  const extra = modalPending || pollEds.modal.active ? ' Only the text is saved, not the photo or poll.' : '';
+  const d = makeDlg('confirmD'), box = el('div', 'cf-box');
+  const save = el('button', 'cf-ok', 'Save'), drop = el('button', 'cf-no', 'Discard');
+  save.type = drop.type = 'button';
+  box.append(el('h2', null, draftId ? 'Save changes?' : 'Save draft?'), el('p', null, 'You can finish it later from Drafts.' + extra), save, drop);
+  d.appendChild(box);
+  const done = () => { d.close(); $('modalTxt').value = ''; setAttachment(true, null); pollEds.modal.reset(); closeCompose(); };
+  save.onclick = async () => { save.disabled = true; if (await storeDraft()) { done(); toast('Draft saved'); } else save.disabled = false; };
+  drop.onclick = done;
+  d.showModal();
+}
+
+async function openDrafts() {
+  const d = makeDlg('draftsD'), head = el('div', 'dr-head'), x = el('button', 'icon-close', '✕'), list = el('div', 'dr-list');
+  x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => d.close();
+  head.append(x, el('strong', null, 'Drafts'));
+  list.appendChild(el('p', 'dr-empty', 'Loading…'));
+  d.append(head, list); d.showModal();
+  const { data, error } = await sb.from('post_drafts').select('id,body,updated_at').order('updated_at', { ascending: false });
+  if (error) { d.close(); return draftsErr(error); }
+  const empty = () => { list.textContent = ''; list.appendChild(el('p', 'dr-empty', 'Nothing saved yet. Close a post you haven’t sent and choose Save.')); };
+  list.textContent = '';
+  if (!data.length) return empty();
+  data.forEach(row => {
+    const item = el('div', 'dr-item'), pick = el('button', 'dr-pick'), del = el('button', 'dr-del');
+    pick.type = del.type = 'button';
+    const when = ago(row.updated_at);
+    pick.append(el('span', 'dr-text', row.body), el('small', null, when === 'now' ? 'Saved just now' : 'Saved ' + when));
+    del.innerHTML = ICONS.trash; del.title = 'Delete draft'; del.setAttribute('aria-label', 'Delete draft');
+    pick.onclick = async () => {
+      if (row.id !== draftId && draftDirty() && !await storeDraft()) return;   // keep what was already typed
+      draftId = row.id; draftText = row.body;
+      d.close();
+      $('modalTxt').value = row.body; drawCount('modalTxt'); syncSend(true); $('modalTxt').focus();
+    };
+    del.onclick = async () => {
+      del.disabled = true;
+      const r = await sb.from('post_drafts').delete().eq('id', row.id);
+      if (r.error) { del.disabled = false; return draftsErr(r.error); }
+      if (row.id === draftId) { draftId = null; draftText = ''; }
+      item.remove(); if (!list.children.length) empty();
+    };
+    item.append(pick, del); list.appendChild(item);
+  });
 }
 
 function openSettings() {
@@ -2444,7 +2513,7 @@ async function doPost(body, file, isModal=false) {
     toast(res.error.message, 'err');
     btn.disabled = false;
   } else {
-    if (isModal) { $('modalTxt').value = ''; replyTo = null; quoteTarget = null; closeCompose(); try { localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {} }
+    if (isModal) { if (draftId && !parent && !qId) sb.from('post_drafts').delete().eq('id', draftId).then(r => r.error && draftsErr(r.error)); draftId = null; draftText = ''; $('modalTxt').value = ''; replyTo = null; quoteTarget = null; closeCompose(); try { localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {} }
     else {
       $('txt').value = '';
       saveDraft();
@@ -2505,7 +2574,7 @@ $('eSave').onclick = async () => {
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    closeCompose();
+    if (!document.querySelector('dialog[open]')) dismissCompose();
     closeSettings();
     }
 });
