@@ -16,7 +16,7 @@ const el = (t,c,x) => { const e=document.createElement(t); if(c)e.className=c; i
 let me=null, posts=[], likes=[], follows=[], profilesById={}, profilesByHandle={};
 let view={t:'all'}, profileTab='posts', detailSubView='replies';
 const pendingNew = new Set();
-let replyTo=null, quoteTarget=null, pending=null, modalPending=null, signup=false, timer=null, searchQuery='', openMenuPostId=null;
+let replyTo=null, quoteTarget=null, pending=null, modalPending=null, signup=false, timer=null;
 
 const LOCAL_META_KEY = 'drafts_post_meta_v1';
 function getLocalMeta() {
@@ -100,9 +100,9 @@ function forgetAccount(id) {   // drop an account from the switcher once its ses
 function resetSession() {
   view = { t: 'all' }; profileTab = 'posts'; liveRendered = false; shownPage = '';
   posts = []; likes = []; follows = []; extraPosts.clear(); threadTried.clear(); pendingNew.clear();
-  replyTo = null; quoteTarget = null; srvNotifs = []; srvNotifOk = false;
+  replyTo = null; quoteTarget = null; expandedPosts.clear(); srvNotifs = []; srvNotifOk = false;
   setAttachment(false, null); setAttachment(true, null);
-  $('txt').value = ''; $('modalTxt').value = ''; $('ctx').classList.add('hide'); updateQuotePreviews(); syncSend(false);
+  $('txt').value = ''; $('modalTxt').value = ''; updateQuotePreviews(); syncSend(false);
   $('feed').textContent = ''; document.title = 'Drafts';
 }
 
@@ -111,7 +111,6 @@ async function logoutUser() {
   if (me) forgetAccount(me.id);
   closeSettings();
   closeCompose();
-  closeFollowModal();
   try {
     if ($('editD')?.open) $('editD').close();
     adminHide();
@@ -213,8 +212,7 @@ function ago(t) {
   if (s<60) return 'now';
   if (s<3600) return Math.floor(s/60)+'m';
   if (s<86400) return Math.floor(s/3600)+'h';
-  const d = new Date(t), y = new Date(); y.setDate(y.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  const d = new Date(t);
   return d.toLocaleDateString('en-US', d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -270,7 +268,7 @@ const MOD_COPY = {
 };
 
 function showModScreen(p, kind) {
-  try { closeCompose(); closeSettings(); closeFollowModal(); } catch (e) {}
+  try { closeCompose(); closeSettings(); } catch (e) {}
   $('authView').classList.add('hide');
   $('appView').classList.add('hide');
   const v = $('banView');
@@ -490,7 +488,6 @@ function dmSwitchPane() {
 }
 function renderDM(feed, tabs, topbar) {
   tabs.textContent = ''; $('head').textContent = ''; topbar.textContent = ''; feed.textContent = '';
-  feed.classList.remove('stagger');
   window.scrollTo(0, 0);
   const split = el('div', 'dm-split' + (view.cid ? ' has-chat' : '')), left = el('div', 'dm-left'), right = el('div', 'dm-right');
   split.append(left, right); feed.appendChild(split);
@@ -837,7 +834,7 @@ function dmReply(m) {
   const x = el('button', '', '×'); x.onclick = () => dmReply(null); r.appendChild(x); document.querySelector('.dm-form textarea').focus();
 }
 async function dmDelete(m) {
-  if (!confirm('Delete this message for everyone?')) return;
+  if (!await confirmX('Delete message?', 'It will be deleted for everyone in the conversation.', 'Delete', true)) return;
   const ts = new Date().toISOString(), { data: done, error } = await sb.from('dm_messages').update({ deleted_at: ts }).eq('id', m.id).select('id');
   if (error) return dmErr(error);
   if (!done || !done.length) return dmErr({ message: 'Couldn\u2019t delete that message' }); Object.assign(m, { deleted_at: ts, body: '', image_url: null }); drawMsgs();
@@ -863,7 +860,7 @@ function dmInfo(cid) {
   if (c.is_group) {
     if (owner) { const a = el('button', 'dm-ab', 'Add people'); a.onclick = () => { d.close(); dmPicker({ title: 'Add people', confirm: 'Add', exclude: mem.map(m => m.user_id), onDone: async ids => { const r = await sb.rpc('dm_add_members', { cid, uids: ids }); if (r.error) throw r.error; await loadDMs(); } }); }; box.appendChild(a); }
     const l = el('button', 'dm-ab danger', 'Leave group');
-    l.onclick = async () => { if (!confirm('Leave this group?')) return; const r = await sb.rpc('dm_remove_member', { cid, uid: me.id }); if (r.error) return dmErr(r.error); await loadDMs(); d.close(); location.hash = '#/messages'; };
+    l.onclick = async () => { d.close(); if (!await confirmX('Leave this group?', 'You won’t get any more messages from it.', 'Leave', true)) return; const r = await sb.rpc('dm_remove_member', { cid, uid: me.id }); if (r.error) return dmErr(r.error); await loadDMs(); d.close(); location.hash = '#/messages'; };
     box.appendChild(l);
   }
   d.showModal();
@@ -1026,11 +1023,8 @@ async function authSubmit() {
   if (!signup) {
     let loginEmail = email;
     if (!email.includes('@')) {
-      let { data: found } = await sb.rpc('login_email', { h: email.toLowerCase(), pw: password });
-      if (!found) {
-        const { data: row } = await sb.from('profiles').select('handle').ilike('handle', email.replace(/^@+/, '').replace(/[\\%_]/g, '\\$&')).maybeSingle();
-        if (row) ({ data: found } = await sb.rpc('login_email', { h: row.handle, pw: password }));
-      }
+      const { data: found, error: le } = await sb.rpc('login_email', { h: email, pw: password });
+      if (le) { err.textContent = le.message; return; }
       if (!found) { err.textContent = 'Wrong username or password.'; return; }
       loginEmail = found;
     }
@@ -1104,6 +1098,7 @@ async function bootMain(uid) {
   const meta=el('div','meta');
   meta.innerHTML=`<div style="font-weight:700;font-size:14px">${esc(me.display_name)}</div><div style="color:var(--muted);font-size:12px">@${esc(me.handle)}</div>`;
   pill.appendChild(meta);
+  const dots=el('span','pill-more'); dots.innerHTML=X_ICO.more; pill.appendChild(dots);
   restoreDraft();
   await load();
   handleRoute();
@@ -1124,7 +1119,7 @@ async function fetchLikesFor(ids) {
 }
 function updateMore() {
   const m = $('feedMore'); if (!m) return;
-  m.classList.toggle('hide', postsEnd || !['all', 'following', 'user', 'tag', 'bookmarks'].includes(view.t) || document.body.classList.contains('on-admin'));
+  m.classList.toggle('hide', postsEnd || !['all', 'following', 'user', 'search', 'bookmarks'].includes(view.t) || document.body.classList.contains('on-admin'));
 }
 async function loadMorePosts() {
   for (let i = 0; i < 5 && !loadingMore && !postsEnd; i++) {
@@ -1268,7 +1263,7 @@ async function toggleFollow(id) {
   await load();
 }
 async function deletePost(id) {
-  if (!confirm('Delete post?')) return false;
+  if (!await confirmX('Delete post?', 'This can’t be undone and it will be removed from your profile, the timeline and search results.', 'Delete', true)) return false;
   const { error } = await sb.from('posts').delete().eq('id', id);
   if (error) { toast(error.message, 'err'); return false; }
   const m = getLocalMeta(); delete m[id]; localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
@@ -1284,58 +1279,33 @@ async function startDM(userId) {
 }
 
 function startReplyTo(targetPost) {
-  quoteTarget = null;
-  replyTo = targetPost;
-  updateQuotePreviews();
-  const label = 'Replying to @' + (targetPost.profiles?.handle || 'user') + ' · tap to cancel';
-  $('ctx').textContent = label;
-  $('ctx').classList.remove('hide');
-
-  const inlineHidden = $('inlineComposer').classList.contains('hide');
-  if (inlineHidden) {
-    openCompose({ replyTarget: targetPost });
-  } else {
-    $('txt').focus();
-    $('txt').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+  openCompose({ replyTarget: targetPost });
 }
 
 function startQuotePost(targetPost) {
-  replyTo = null;
-  $('ctx').classList.add('hide');
-  quoteTarget = targetPost;
-  updateQuotePreviews();
   openCompose({ quote: targetPost });
 }
 
+const busyReposts = new Set();
 async function toggleRepost(targetPost) {
-  const existing = posts.find(
-    p => p.user_id === me.id && getRepostOfId(p) === targetPost.id
-  );
-  if (existing) {
-    await sb.from('posts').delete().eq('id', existing.id);
-    const m = getLocalMeta();
-    delete m[existing.id];
-    localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
-    load();
-    return;
-  }
-
-  const payload = {
-    user_id: me.id,
-    body: targetPost.body || '',
-    parent_id: null,
-    image_url: targetPost.image_url || null,
-    repost_of_id: targetPost.id
-  };
-
-  if (await banGuard()) return;
-  let res = await sb.from('posts').insert(payload).select().maybeSingle();
-  if (res.error) {
-    alert(res.error.message + (/repost_of_id|quote_of_id/.test(res.error.message) ? '\n\nYour database is missing the repost/quote columns. Run the repost SQL in Supabase, then try again.' : ''));
-    return;
-  }
-  load();
+  if (busyReposts.has(targetPost.id)) return;
+  busyReposts.add(targetPost.id);
+  try {
+    const existing = posts.find(p => p.user_id === me.id && getRepostOfId(p) === targetPost.id);
+    if (existing) {
+      const { error } = await sb.from('posts').delete().eq('id', existing.id);
+      if (error) return toast(error.message, 'err');
+      const m = getLocalMeta(); delete m[existing.id]; localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
+      extraPosts.delete(existing.id); posts = posts.filter(x => x.id !== existing.id);
+    } else {
+      if (await banGuard()) return;
+      // a repost is only a pointer: the text and photo are always read from the original
+      const { error } = await sb.from('posts').insert({ user_id: me.id, body: '', parent_id: null, image_url: null, repost_of_id: targetPost.id });
+      if (error) return toast(error.message, 'err');
+      toast('Reposted');
+    }
+    await load();
+  } finally { busyReposts.delete(targetPost.id); }
 }
 
 function buildQuoteCard(qPost) {
@@ -1373,279 +1343,249 @@ function buildQuoteCard(qPost) {
   if (qPost.image_url) {
     const qImg = el('img', 'post-img');
     qImg.src = qPost.image_url;
-    qImg.style.maxHeight = '220px';
-    qImg.onclick = e => { e.stopPropagation(); window.open(qPost.image_url, '_blank'); };
+    qImg.alt = qPost.image_alt || 'Image attached to post';
     card.appendChild(qImg);
   }
   return card;
 }
 
 function updateQuotePreviews() {
-  const inlineBox = $('inlineQuotePreview');
-  const modalBox = $('modalQuotePreview');
-  inlineBox.innerHTML = '';
-  modalBox.innerHTML = '';
-  if (quoteTarget) {
-    inlineBox.appendChild(buildQuoteCard(quoteTarget));
-    modalBox.appendChild(buildQuoteCard(quoteTarget));
+  const box = $('modalQuotePreview');
+  box.innerHTML = '';
+  if (quoteTarget) box.appendChild(buildQuoteCard(quoteTarget));
+}
+
+/* ===== Icons used by posts and menus ===== */
+const XI = (d, cls = 'xi') => '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const HEART_D = '<path d="M12 20.500S3 15.300 3 8.900A4.900 4.900 0 0 1 12 6.200a4.900 4.900 0 0 1 9 2.700c0 6.400-9 11.600-9 11.600z"/>';
+const BM_D = '<path d="M6 3.500h12a1 1 0 0 1 1 1V21l-7-4.500L5 21V4.500a1 1 0 0 1 1-1z"/>';
+const X_ICO = {
+  reply: XI('<path d="M3 11.500C3 6.800 7 3.500 12 3.500s9 3.300 9 8-4 8-9 8c-.9 0-1.800-.1-2.600-.3L4.500 21.500l1.200-4.200C4 15.800 3 13.800 3 11.500z"/>'),
+  repost: XI('<path d="M4 9.500 7 6.500l3 3M7 7v8a3 3 0 0 0 3 3h3M20 14.500l-3 3-3-3M17 17V9a3 3 0 0 0-3-3h-3"/>'),
+  like: XI(HEART_D), liked: XI(HEART_D, 'xi solid'), bm: XI(BM_D), bmOn: XI(BM_D, 'xi solid'),
+  share: XI('<path d="M12 15V3.500M7.500 8 12 3.500 16.500 8M4 14v5a1.500 1.500 0 0 0 1.500 1.500h13A1.500 1.500 0 0 0 20 19v-5"/>'),
+  more: XI('<path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3"/>'),
+  quote: XI('<path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  link: XI('<path d="M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>'),
+  mail: XI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.500 7 8.500 6 8.500-6"/>'),
+  trash: XI('<path d="M3.500 6h17M8 6V4.500A1.500 1.500 0 0 1 9.500 3h5A1.500 1.500 0 0 1 16 4.500V6M6 6l1 14.500h10L18 6M10 10v7M14 10v7"/>'),
+  pin: XI('<path d="M9 3.500h6M10 3.500v6L6.500 13v2h11v-2L14 9.500v-6M12 15v6"/>'),
+  follow: XI('<circle cx="9" cy="8" r="3.500"/><path d="M3 20c.4-4 2.700-5.800 6-5.800s5.600 1.800 6 5.800M19 8v6M16 11h6"/>'),
+  unfollow: XI('<circle cx="9" cy="8" r="3.500"/><path d="M3 20c.4-4 2.700-5.800 6-5.800s5.600 1.800 6 5.800M16 11h6"/>'),
+  mute: XI('<path d="M11 5 6.500 9H3v6h3.500L11 19zM16 9.500l5 5M21 9.500l-5 5"/>'),
+  block: XI('<circle cx="12" cy="12" r="9"/><path d="m5.700 5.700 12.600 12.600"/>'),
+  flag: XI('<path d="M5 21V4h11l-1 4 4 0v7H9l-1-2H5"/>'),
+  stats: XI('<path d="M5 20V10M12 20V4M19 20v-6"/>'),
+  user: XI('<circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4.500 3.500-6.500 8-6.500s7.500 2 8 6.500z"/>'),
+  gear: XI('<circle cx="12" cy="12" r="3"/><path d="M19.400 13.500a7.700 7.700 0 0 0 0-3l2-1.500-2-3.500-2.400 1a7.600 7.600 0 0 0-2.600-1.500L14 2.500h-4L9.600 5A7.600 7.600 0 0 0 7 6.500l-2.400-1-2 3.500 2 1.500a7.700 7.700 0 0 0 0 3l-2 1.500 2 3.500 2.400-1A7.600 7.600 0 0 0 9.600 19l.4 2.500h4l.4-2.500a7.600 7.600 0 0 0 2.600-1.500l2.400 1 2-3.500z"/>'),
+  blog: XI('<rect x="4" y="3.500" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  install: XI('<path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14"/>'),
+  palette: XI('<path d="M12 3a9 9 0 1 0 0 18c1 0 1.600-.8 1.600-1.600 0-1.200-1-1.400-1-2.4 0-.8.7-1.500 1.500-1.500H16a5 5 0 0 0 5-5c0-4.200-4-7.500-9-7.500z"/><path d="M7.500 11h.01M10.500 7.500h.01M15 7.500h.01" stroke-width="2.6"/>'),
+  out: XI('<path d="M9 4H5.500A1.500 1.500 0 0 0 4 5.500v13A1.500 1.500 0 0 0 5.500 20H9M16 16l4-4-4-4M20 12H9"/>'),
+  plusSeal: XI('<path d="M12 2.800l2.300 1.900 3 .1.800 2.900 2.4 1.700-1 2.800 1 2.800-2.400 1.700-.8 2.900-3 .1-2.3 1.900-2.3-1.9-3-.1-.8-2.900-2.4-1.700 1-2.8-1-2.8 2.400-1.700.8-2.900 3-.1z"/><path d="m8.500 12 2.500 2.500 4.500-5"/>'),
+  grid: XI('<rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="3.500" y="13.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/>')
+};
+
+// X-style confirmation card
+function confirmX(title, text, ok, danger) {
+  return new Promise(resolve => {
+    const d = makeDlg('confirmD'), box = el('div', 'cf-box');
+    const yes = el('button', 'cf-ok' + (danger ? ' danger' : ''), ok), no = el('button', 'cf-no', 'Cancel');
+    yes.type = no.type = 'button';
+    box.append(el('h2', null, title), el('p', null, text), yes, no); d.appendChild(box);
+    let answer = false;
+    yes.onclick = () => { answer = true; d.close(); }; no.onclick = () => d.close();
+    d.addEventListener('close', () => resolve(answer), { once: true });
+    d.showModal();
+  });
+}
+
+// full-screen photo viewer
+function openLightbox(src, alt) {
+  const d = makeDlg('lightD'), x = el('button', 'lb-x', '✕'), im = el('img');
+  x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => d.close();
+  im.src = src; im.alt = alt || 'Photo';
+  d.append(x, im); d.onclick = e => { if (e.target !== im) d.close(); }; d.showModal();
+}
+
+const authorOf = p => p.profiles || profilesById[p.user_id] || { display_name: 'Unknown', handle: 'unknown' };
+const amFollowing = id => follows.some(x => x.follower === me.id && x.followee === id);
+const fmtCount = n => n < 1000 ? String(n) : n < 1e6 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, '') + 'K' : (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+const expandedPosts = new Set();
+
+async function sharePostByDM(url) {
+  dmPicker({ title: 'Send post', confirm: 'Send', onDone: async ids => {
+    for (const id of ids) {
+      const r = await sb.rpc('dm_start', { other: id }); if (r.error) throw r.error;
+      const s = await sb.from('dm_messages').insert({ conversation_id: r.data, body: url, reply_to: null }); if (s.error) throw s.error;
+    }
+    await loadDMs(); toast('Your post was sent');
+  } });
+}
+
+function openShareMenu(anchor, post) {
+  const url = location.href.split('#')[0] + '#/post/' + post.id;
+  const items = [['Copy link', () => copyPostLink(post.id), false, X_ICO.link], ['Send via Direct Message', () => sharePostByDM(url), false, X_ICO.mail]];
+  if (navigator.share) items.push(['Share post via…', () => navigator.share({ url }).catch(() => {}), false, X_ICO.share]);
+  popMenu(anchor, items);
+}
+
+function openPostMenu(anchor, p, shown, author, focused) {
+  const items = [], mine = shown.user_id === me.id;
+  const del = async () => { if (await deletePost(shown.id) && view.t === 'post' && view.postId === shown.id) goBack(); };
+  if (mine) {
+    items.push(['Delete', del, true, X_ICO.trash]);
+    if (canEditPost(shown)) items.push(['Edit post', () => openPostEditor(shown), false, X_ICO.quote]);
+    if (!shown.parent_id) { const pinned = String(me.pinned_post_id) === String(shown.id); items.push([pinned ? 'Unpin from profile' : 'Pin to your profile', () => pinPost(pinned ? null : shown.id), false, X_ICO.pin]); }
+  } else {
+    const f = amFollowing(shown.user_id);
+    items.push([(f ? 'Unfollow @' : 'Follow @') + author.handle, () => toggleFollow(shown.user_id), false, f ? X_ICO.unfollow : X_ICO.follow]);
+    items.push(['Mute @' + author.handle, () => setBlock(shown.user_id, 'mute'), false, X_ICO.mute], ['Block @' + author.handle, () => setBlock(shown.user_id, 'block'), false, X_ICO.block]);
   }
+  items.push(['View post quotes', () => { openPostDetail(shown.id); detailSubView = 'quotes'; if (focused) render(); }, false, X_ICO.stats]);
+  if (!mine) items.push(['Report post', () => openReport({ post_id: shown.id }), false, X_ICO.flag]);
+  if (!mine && me.is_admin) { if (canEditPost(shown)) items.push(['Edit post (admin)', () => openPostEditor(shown), false, X_ICO.quote]); items.push(['Delete post (admin)', del, true, X_ICO.trash]); }
+  popMenu(anchor, items);
+}
+
+function openRepostMenu(anchor, post, done) {
+  popMenu(anchor, [
+    [done ? 'Undo repost' : 'Repost', () => toggleRepost(post), false, X_ICO.repost],
+    ['Quote', () => startQuotePost(post), false, X_ICO.quote]]);
+}
+
+function actionBar(shown, author, focused) {
+  const nLikes = likes.filter(x => x.post_id === shown.id).length;
+  const liked = likes.some(x => x.post_id === shown.id && x.user_id === me.id);
+  const replies = posts.filter(x => x.parent_id === shown.id).length;
+  const reposts = posts.filter(x => getRepostOfId(x) === shown.id);
+  const nRep = reposts.length + posts.filter(x => getQuoteOfId(x) === shown.id).length;
+  const done = reposts.some(x => x.user_id === me.id), saved = bookmarkIds.has(String(shown.id));
+  const bar = el('div', focused ? 'actions detail-actions-bar' : 'actions');
+  bar.onclick = e => e.stopPropagation();
+  const act = (cls, icon, n, label, fn) => {
+    const b = el('button', 'act ' + cls); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + (n ? ', ' + n : ''));
+    const i = el('span', 'act-i'); i.innerHTML = icon; b.appendChild(i);
+    if (n !== null) b.appendChild(el('span', 'act-n', n ? fmtCount(n) : ''));
+    b.onclick = e => { e.stopPropagation(); fn(b); };
+    return b;
+  };
+  bar.append(
+    act('a-reply', X_ICO.reply, replies, 'Reply', () => startReplyTo({ ...shown, profiles: author })),
+    act('a-repost' + (done ? ' reposted' : ''), X_ICO.repost, nRep, done ? 'Reposted' : 'Repost', b => openRepostMenu(b, shown, done)),
+    act('a-like like-btn' + (liked ? ' liked' : ''), liked ? X_ICO.liked : X_ICO.like, nLikes, liked ? 'Unlike' : 'Like', () => toggleLike(shown.id)),
+    act('a-bm' + (saved ? ' saved' : ''), saved ? X_ICO.bmOn : X_ICO.bm, null, saved ? 'Remove from Bookmarks' : 'Bookmark', () => toggleBookmark(shown.id)),
+    act('a-share', X_ICO.share, null, 'Share', b => openShareMenu(b, shown)));
+  return bar;
+}
+
+function postMedia(shown, focused) {
+  const img = el('img', 'post-img');
+  img.src = shown.image_url; img.alt = shown.image_alt || 'Image attached to post';
+  if (!focused) img.loading = 'lazy';
+  img.onclick = e => { e.stopPropagation(); openLightbox(shown.image_url, shown.image_alt); };
+  const wrap = el('div', 'post-media'); wrap.appendChild(img);
+  if (shown.image_alt) { const a = el('button', 'alt-tag', 'ALT'); a.type = 'button'; a.title = shown.image_alt; a.onclick = e => { e.stopPropagation(); toast(shown.image_alt); }; wrap.appendChild(a); }
+  return wrap;
+}
+
+function postText(shown, focused) {
+  const content = el('div', 'content');
+  const long = !focused && shown.body.length > 280 && !expandedPosts.has(shown.id) && !shown.body.startsWith('```changelog');
+  renderBody(content, long ? shown.body.slice(0, 280).replace(/\s+\S*$/, '') + '…' : shown.body, shown.user_id);
+  if (long) { const m = el('button', 'show-more', 'Show more'); m.type = 'button'; m.onclick = e => { e.stopPropagation(); expandedPosts.add(shown.id); render(false); }; content.appendChild(m); }
+  return content;
+}
+
+function postExtras(body, shown, focused) {
+  if (shown.body) body.appendChild(postText(shown, focused));
+  if (shown.image_url) body.appendChild(postMedia(shown, focused));
+  const pollBox = buildPollEl(shown); if (pollBox) body.appendChild(pollBox);
+  const qId = getQuoteOfId(shown);
+  if (qId) body.appendChild(buildQuoteCard(posts.find(x => x.id === qId)));
+  if (!shown.image_url && !qId && !pollBox) {   // link preview card: only for plain text posts
+    const lu = lpUrl(shown.body);
+    if (lu) { const slot = el('div', 'lp-slot'); body.appendChild(slot); lpObserve(slot, lu.raw, lu.key); }
+  }
+}
+
+function contextLine(icon, text, onClick) {
+  const c = el('div', 'post-context'); const i = el('span', 'pc-i'); i.innerHTML = icon; const t = el('span', 'pc-t', text);
+  c.append(i, t); if (onClick) t.onclick = e => { e.stopPropagation(); onClick(); };
+  return c;
 }
 
 function postEl(p, opts = {}) {
-  const {
-    isReply = false,
-    isFocused = false,
-    showReplyContext = false,
-    hasThreadTop = false,
-    hasThreadBottom = false
-  } = opts;
-
+  const { isReply = false, isFocused = false, showReplyContext = false, hasThreadTop = false, hasThreadBottom = false, pinned = false } = opts;
   const repostOfId = getRepostOfId(p);
-  const repostedSource = repostOfId ? posts.find(x => x.id === repostOfId) : null;
-  const reposterProfile = p.profiles || profilesById[p.user_id] || { display_name: 'Unknown', handle: 'unknown' };
+  const source = repostOfId ? posts.find(x => x.id === repostOfId) : null;
+  const shown = source || p;
+  const author = authorOf(shown);
 
-  const displayedPost = repostedSource || p;
-  const author = displayedPost.profiles || profilesById[displayedPost.user_id] || { display_name: 'Unknown', handle: 'unknown' };
+  const card = el('article', ['post', isFocused ? 'detail-focus' : '', hasThreadBottom ? 'line-below' : '', hasThreadTop ? 'line-above' : ''].filter(Boolean).join(' '));
+  if (!isFocused) card.onclick = () => { if (!String(getSelection())) openPostDetail(shown.id); };
 
-  const wrapper = el('div');
-
-  if (repostedSource && !isFocused) {
-    const rb = el('div', 'repost-banner');
-    rb.innerHTML = `${ICONS.repost}<span>${esc(reposterProfile.display_name)} reposted</span>`;
-    wrapper.appendChild(rb);
+  if (pinned) card.appendChild(contextLine(X_ICO.pin, 'Pinned'));
+  if (source) {
+    const rp = authorOf(p);
+    card.appendChild(contextLine(X_ICO.repost, (p.user_id === me.id ? 'You' : rp.display_name) + ' reposted', () => openProfile(rp.handle)));
   }
 
-  const cls = [
-    'post',
-    isFocused ? 'detail-focus' : '',
-    hasThreadBottom ? 'line-below' : '',
-    hasThreadTop ? 'line-above' : ''
-  ].filter(Boolean).join(' ');
+  const more = el('button', 'more-btn'); more.type = 'button'; more.title = 'More'; more.setAttribute('aria-label', 'More'); more.innerHTML = X_ICO.more;
+  more.onclick = e => { e.stopPropagation(); openPostMenu(more, p, shown, author, isFocused); };
 
-  const card = el('div', cls);
-  if (!isFocused) {
-    card.onclick = () => openPostDetail(displayedPost.id);
-  }
-
-  const avCol = el('div', 'post-av-col');
-  avCol.appendChild(avatar(author));
-  card.appendChild(avCol);
-
-  const body = el('div', 'post-body');
-  const header = nameLine(author);
-  header.appendChild(el('span', 'time', ' · ' + ago(displayedPost.created_at) + (displayedPost.edited_at ? ' · edited' : '')));
-  { const more = el('button', 'more-btn', '⋯'); more.type = 'button'; more.title = 'More';
-    more.onclick = e => { e.stopPropagation(); const it = [['View @' + author.handle, () => openProfile(author.handle)], [bookmarkIds.has(String(displayedPost.id)) ? 'Remove bookmark' : 'Bookmark', () => toggleBookmark(displayedPost.id)], ['Copy link', () => copyPostLink(displayedPost.id)]];
-      if (displayedPost.user_id === me.id && !displayedPost.parent_id) it.push([String(me.pinned_post_id) === String(displayedPost.id) ? 'Unpin from profile' : 'Pin to profile', () => pinPost(String(me.pinned_post_id) === String(displayedPost.id) ? null : displayedPost.id)]);
-      if (displayedPost.user_id !== me.id) it.push(['Mute @' + author.handle, () => setBlock(displayedPost.user_id, 'mute')], ['Block @' + author.handle, () => setBlock(displayedPost.user_id, 'block'), true]);
-      if (displayedPost.user_id !== me.id) it.push(['Report post', () => openReport({ post_id: displayedPost.id }), true]);
-      popMenu(more, it); };
-    header.appendChild(more); }
-  body.appendChild(header);
-
-  if ((isReply || showReplyContext) && displayedPost.parent_id) {
-    const parentPost = posts.find(x => x.id === displayedPost.parent_id);
-    const parentAuthor = parentPost
-      ? (parentPost.profiles || profilesById[parentPost.user_id])
-      : null;
-    if (parentAuthor?.handle) {
-      const rCtx = el('div', 'reply-target-label');
-      rCtx.append(document.createTextNode('Replying to '));
-      const hSpan = el('span', 'reply-handle', '@' + parentAuthor.handle);
-      hSpan.onclick = e => {
-        e.stopPropagation();
-        if (parentPost) openPostDetail(parentPost.id);
-        else openProfile(parentAuthor.handle);
-      };
-      rCtx.appendChild(hSpan);
-      body.appendChild(rCtx);
+  let replyCtx = null;
+  if ((isReply || showReplyContext) && shown.parent_id) {
+    const parent = posts.find(x => x.id === shown.parent_id);
+    const h = parent && authorOf(parent).handle;
+    if (h) {
+      replyCtx = el('div', 'reply-target-label', 'Replying to ');
+      const s = el('span', 'reply-handle', '@' + h); s.onclick = e => { e.stopPropagation(); openProfile(h); }; replyCtx.appendChild(s);
     }
   }
-
-  const qId = getQuoteOfId(displayedPost);
-  const qOriginal = qId ? posts.find(x => x.id === qId) : null;
-
-  if (displayedPost.body) {
-    const content = el('div', 'content');
-    renderBody(content, displayedPost.body, displayedPost.user_id);
-    body.appendChild(content);
-  }
-
-  if (displayedPost.image_url) {
-    const img = el('img', 'post-img');
-    img.src = displayedPost.image_url;
-    img.alt = displayedPost.image_alt || 'Image attached to post';
-    img.loading = 'lazy';
-    img.onclick = e => { e.stopPropagation(); window.open(displayedPost.image_url, '_blank'); };
-    body.appendChild(img);
-  }
-
-  const pollBox = buildPollEl(displayedPost); if (pollBox) body.appendChild(pollBox);
-
-  if (qId) {
-    body.appendChild(buildQuoteCard(qOriginal));
-  }
-
-  if (!displayedPost.image_url && !qId && !pollBox) {   // link preview card: only for plain text posts
-    const lu = lpUrl(displayedPost.body);
-    if (lu) { const slot = el('div', 'lp-slot'); body.appendChild(slot); lpObserve(slot, lu.raw, lu.key); }
-  }
-
-  const mineLikes = likes.filter(x => x.post_id === displayedPost.id);
-  const liked = mineLikes.some(x => x.user_id === me.id);
-  const replyCount = posts.filter(x => x.parent_id === displayedPost.id).length;
-  const repostEntries = posts.filter(x => getRepostOfId(x) === displayedPost.id);
-  const quoteEntries = posts.filter(x => getQuoteOfId(x) === displayedPost.id);
-  const totalRepostsAndQuotes = repostEntries.length + quoteEntries.length;
-  const hasReposted = repostEntries.some(x => x.user_id === me.id);
 
   if (isFocused) {
-    body.appendChild(el('div', 'detail-meta-line', formatFullTime(displayedPost.created_at)));
-
-    const statsBar = el('div', 'detail-stats-bar');
-    statsBar.innerHTML = `
-      <span><strong>${replyCount}</strong> Replies</span>
-      <span><strong>${totalRepostsAndQuotes}</strong> Reposts</span>
-      <span><strong>${mineLikes.length}</strong> Likes</span>
-    `;
-    body.appendChild(statsBar);
-
-    const actionsBar = el('div', 'detail-actions-bar');
-
-    const dReply = el('button');
-    dReply.innerHTML = `${ICONS.reply}<span>${replyCount||''}</span>`;
-    dReply.onclick = e => { e.stopPropagation(); startReplyTo({ ...displayedPost, profiles: author }); };
-
-    const dRepostWrap = el('div', 'repost-wrap');
-    const dRepost = el('button', hasReposted ? 'reposted' : '');
-    dRepost.innerHTML = `${ICONS.repost}<span>${totalRepostsAndQuotes||''}</span>`;
-    dRepost.onclick = e => {
-      e.stopPropagation();
-      openMenuPostId = openMenuPostId === displayedPost.id ? null : displayedPost.id;
-      render();
-    };
-    dRepostWrap.appendChild(dRepost);
-    if (openMenuPostId === displayedPost.id) {
-      dRepostWrap.appendChild(buildRepostMenu(displayedPost, hasReposted));
+    const top = el('div', 'focus-head');
+    const avCol = el('div', 'post-av-col'); avCol.appendChild(avatar(author));
+    const names = el('div', 'focus-names');
+    const line = nameLine(author); line.classList.add('stacked'); names.appendChild(line);
+    top.append(avCol, names);
+    if (shown.user_id !== me.id && !amFollowing(shown.user_id)) top.appendChild(followBtn(author));
+    top.appendChild(more);
+    card.appendChild(top);
+    const body = el('div', 'post-body');
+    if (replyCtx) body.appendChild(replyCtx);
+    postExtras(body, shown, true);
+    body.appendChild(el('div', 'detail-meta-line', formatFullTime(shown.created_at) + (shown.edited_at ? ' · Edited' : '')));
+    const nLikes = likes.filter(x => x.post_id === shown.id).length;
+    const nRe = posts.filter(x => getRepostOfId(x) === shown.id).length;
+    const nQ = posts.filter(x => getQuoteOfId(x) === shown.id).length;
+    if (nLikes || nRe || nQ) {
+      const st = el('div', 'detail-stats-bar');
+      const stat = (n, one, many, fn) => { if (!n) return; const s = el('button'); s.type = 'button'; s.append(el('strong', null, fmtCount(n)), document.createTextNode(' ' + (n === 1 ? one : many))); if (fn) s.onclick = fn; st.appendChild(s); };
+      stat(nRe, 'Repost', 'Reposts', () => openPeople('Reposted by', posts.filter(x => getRepostOfId(x) === shown.id).map(x => x.user_id)));
+      stat(nQ, 'Quote', 'Quotes', () => { detailSubView = 'quotes'; render(); });
+      stat(nLikes, 'Like', 'Likes', () => openPeople('Liked by', likes.filter(x => x.post_id === shown.id).map(x => x.user_id)));
+      body.appendChild(st);
     }
-
-    const dLike = el('button', liked ? 'liked' : '');
-    dLike.innerHTML = `${liked ? ICONS.heartFill : ICONS.heart}<span>${mineLikes.length||''}</span>`;
-    dLike.classList.add('like-btn');
-    dLike.onclick = e => { e.stopPropagation(); toggleLike(displayedPost.id); };
-
-    actionsBar.append(dReply, dRepostWrap, dLike);
-
-    if (p === displayedPost && canEditPost(displayedPost)) {
-      const dEdit = el('button', 'edit-btn'); dEdit.title = 'Edit post'; dEdit.setAttribute('aria-label', 'Edit post'); dEdit.innerHTML = editIconSvg();
-      dEdit.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); };
-      actionsBar.appendChild(dEdit);
-    }
-
-    if (p.user_id === me.id || displayedPost.user_id === me.id || me.is_admin) {
-      const dDel = el('button', 'del-btn');
-      dDel.innerHTML = ICONS.trash;
-      dDel.title = 'Delete post';
-      dDel.onclick = async e => { e.stopPropagation(); if (await deletePost(p.id)) goHome(); };
-      actionsBar.appendChild(dDel);
-    }
-
-    body.appendChild(actionsBar);
+    body.appendChild(actionBar(shown, author, true));
     card.appendChild(body);
-    wrapper.appendChild(card);
-
-    const subBar = el('div', 'detail-subbar');
-    const filterBtn = el('span', 'subbar-title', detailSubView === 'quotes' ? 'Quotes' : '');
-    const quotesLink = el('span', 'quotes-link', detailSubView === 'quotes' ? 'Back to replies ‹' : 'View quotes ›');
-    quotesLink.onclick = () => {
-      detailSubView = detailSubView === 'quotes' ? 'replies' : 'quotes';
-      render();
-    };
-    quotesLink.style.marginLeft = 'auto';
-    subBar.append(filterBtn, quotesLink);
-    wrapper.appendChild(subBar);
-
-    return wrapper;
+    return card;
   }
 
-  const acts = el('div', 'actions');
-
-  const rb = el('button');
-  rb.innerHTML = `${ICONS.reply}<span>${replyCount}</span>`;
-  rb.title = 'Reply';
-  rb.onclick = e => {
-    e.stopPropagation();
-    startReplyTo({ ...displayedPost, profiles: author });
-  };
-  acts.appendChild(rb);
-
-  const repostWrap = el('div', 'repost-wrap');
-  const repBtn = el('button', hasReposted ? 'reposted' : '');
-  repBtn.innerHTML = `${ICONS.repost}<span>${totalRepostsAndQuotes}</span>`;
-  repBtn.title = 'Repost or Quote';
-  repBtn.onclick = e => {
-    e.stopPropagation();
-    openMenuPostId = openMenuPostId === displayedPost.id ? null : displayedPost.id;
-    render();
-  };
-  repostWrap.appendChild(repBtn);
-
-  if (openMenuPostId === displayedPost.id) {
-    repostWrap.appendChild(buildRepostMenu(displayedPost, hasReposted));
-  }
-  acts.appendChild(repostWrap);
-
-  const likeBtn = el('button', liked ? 'liked' : '');
-  likeBtn.innerHTML = `${liked ? ICONS.heartFill : ICONS.heart}<span>${mineLikes.length}</span>`;
-  likeBtn.classList.add('like-btn');
-  likeBtn.title = liked ? 'Unlike' : 'Like';
-  likeBtn.onclick = e => { e.stopPropagation(); toggleLike(displayedPost.id); };
-  acts.appendChild(likeBtn);
-
-  { if (p === displayedPost && canEditPost(displayedPost)) { const eb = el('button', 'edit-btn'); eb.title = 'Edit post'; eb.setAttribute('aria-label', 'Edit post'); eb.innerHTML = editIconSvg(); eb.onclick = e => { e.stopPropagation(); openPostEditor(displayedPost); }; acts.appendChild(eb); } }
-  if (p.user_id === me.id || displayedPost.user_id === me.id || me.is_admin) {
-    const db = el('button', 'del-btn');
-    db.title = 'Delete post';
-    db.innerHTML = ICONS.trash;
-    db.onclick = e => { e.stopPropagation(); deletePost(p.id); };
-    acts.appendChild(db);
-  }
-
-  body.appendChild(acts);
-  card.appendChild(body);
-  wrapper.appendChild(card);
-  return wrapper;
+  const row = el('div', 'post-row');
+  const avCol = el('div', 'post-av-col'); avCol.appendChild(avatar(author)); row.appendChild(avCol);
+  const body = el('div', 'post-body');
+  const header = nameLine(author);
+  const time = el('a', 'time', ago(shown.created_at)); time.href = '#/post/' + shown.id; time.title = formatFullTime(shown.created_at); time.onclick = e => e.stopPropagation();
+  header.append(el('span', 'dot', '·'), time, more);
+  body.appendChild(header);
+  if (replyCtx) body.appendChild(replyCtx);
+  postExtras(body, shown, false);
+  body.appendChild(actionBar(shown, author, false));
+  row.appendChild(body); card.appendChild(row);
+  return card;
 }
-
-function buildRepostMenu(targetPost, hasReposted) {
-  const menu = el('div', 'repost-menu');
-  menu.onclick = e => e.stopPropagation();
-
-  const repItem = el('button');
-  repItem.innerHTML = `${ICONS.repost}<span>${hasReposted ? 'Undo repost' : 'Repost'}</span>`;
-  repItem.onclick = async () => {
-    openMenuPostId = null;
-    await toggleRepost(targetPost);
-  };
-
-  const quoteItem = el('button');
-  quoteItem.innerHTML = `${ICONS.quote}<span>Quote</span>`;
-  quoteItem.onclick = () => {
-    openMenuPostId = null;
-    render();
-    startQuotePost(targetPost);
-  };
-
-  menu.append(repItem, quoteItem);
-  return menu;
-}
-
-document.addEventListener('click', () => {
-  if (openMenuPostId !== null) {
-    openMenuPostId = null;
-    render();
-  }
-});
 
 function renderSuspendedFeedNotice(review) {
   const box = el('div', 'profile-suspended-box');
@@ -1663,77 +1603,6 @@ function renderSuspendedFeedNotice(review) {
   );
   box.appendChild(sub);
   return box;
-}
-
-function openFollowModal(userId, mode) {
-  const targetUser = profilesById[userId];
-  const ids = mode === 'following'
-    ? follows.filter(x => x.follower === userId).map(x => x.followee)
-    : follows.filter(x => x.followee === userId).map(x => x.follower);
-
-  $('followModalTitle').textContent = mode === 'following'
-    ? `Following${targetUser ? ` · @${targetUser.handle}` : ''}`
-    : `Followers${targetUser ? ` · @${targetUser.handle}` : ''}`;
-
-  const list = $('followModalList');
-  list.textContent = '';
-
-  if (!ids.length) {
-    list.appendChild(el('div', 'empty', mode === 'following' ? 'Not following anyone yet.' : 'No followers yet.'));
-    $('followModal').classList.remove('hide');
-    return;
-  }
-
-  ids.forEach(otherId => {
-    const u = profilesById[otherId];
-    if (!u) return;
-    const row = el('div', 'follow-row');
-    row.onclick = () => {
-      closeFollowModal();
-      openProfile(u.handle);
-    };
-
-    const info = el('div', 'follow-row-info');
-    const av = avatar(u);
-    av.onclick = null;
-    info.appendChild(av);
-
-    const names = el('div', 'follow-row-names');
-    const topLine = el('div', 'follow-row-name');
-    topLine.appendChild(document.createTextNode(u.display_name));
-    const vb = verifyBadgeEl(u);
-    if (vb) topLine.appendChild(vb);
-    const aff = affiliatedEl(u);
-    if (aff) topLine.appendChild(aff);
-    if (u.badge) topLine.appendChild(el('span', 'badge', u.badge));
-
-    const handleEl = el('div', 'follow-row-handle', '@' + u.handle);
-    names.append(topLine, handleEl);
-    info.appendChild(names);
-    row.appendChild(info);
-
-    if (otherId !== me.id) {
-      const isF = follows.some(x => x.follower === me.id && x.followee === otherId);
-      const fb = el('button', isF ? 'btn-outline' : 'btn-follow', isF ? 'Following' : 'Follow');
-      fb.style.padding = '6px 14px';
-      fb.style.fontSize = '13px';
-      fb.onclick = async e => {
-        e.stopPropagation();
-        fb.disabled = true;
-        await toggleFollow(otherId);
-        openFollowModal(userId, mode);
-      };
-      row.appendChild(fb);
-    }
-
-    list.appendChild(row);
-  });
-
-  $('followModal').classList.remove('hide');
-}
-
-function closeFollowModal() {
-  $('followModal').classList.add('hide');
 }
 
 function getAncestorChain(postObj) {
@@ -1758,11 +1627,8 @@ function notFoundBox(title, sub) {
   return nf;
 }
 
-function renderPostDetail(feed, topbar) {
-  topbar.innerHTML = `
-    <button class="back" onclick="history.length > 1 ? history.back() : goHome()" title="Back">${ICONS.arrowLeft}</button>
-    <div>Post</div>
-  `;
+function renderPostDetail(feed) {
+  pageHead('Post');
 
   ensureThread(view.postId);
   const rawTarget = posts.find(p => p.id === view.postId);
@@ -1795,6 +1661,9 @@ function renderPostDetail(feed, topbar) {
   }));
 
   if (detailSubView === 'quotes') {
+    const bar = el('div', 'detail-subbar'), back = el('button', 'quotes-link', 'Back to replies'); back.type = 'button';
+    back.onclick = () => { detailSubView = 'replies'; render(); };
+    bar.append(el('b', null, 'Quotes'), back); feed.appendChild(bar);
     const quotes = posts
       .filter(p => getQuoteOfId(p) === target.id)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -1812,7 +1681,7 @@ function renderPostDetail(feed, topbar) {
   const qInput = el('input');
   qInput.placeholder = 'Post your reply';
   qInput.maxLength = maxLen(me);
-  const qBtn = el('button', 'quick-reply-btn', 'Reply');
+  const qBtn = el('button', 'quick-reply-btn btn-post', 'Reply');
   qBtn.disabled = true;
   if (quickDraft.id !== target.id) quickDraft = { id: target.id, text: '', file: null, focus: false };
   let qUrl = '';
@@ -1869,19 +1738,269 @@ function renderPostDetail(feed, topbar) {
     .filter(p => p.parent_id === target.id)
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
-  if (!directReplies.length) {
-    feed.appendChild(el('div', 'empty', 'No replies yet.'));
-    return;
-  }
-
-  directReplies.forEach(r => {
-    feed.appendChild(postEl(r, { isReply: true, showReplyContext: false }));
-  });
+  // a reply that has its own replies shows the first of them underneath, joined by a thread line
+  directReplies.forEach(r => feed.appendChild(feedItem(r, true)));
+  // open on the post you clicked, not on the top of its thread
+  if (ancestors.length && detailKey !== view.postId) { detailKey = view.postId; requestAnimationFrame(() => { const f = feed.querySelector('.detail-focus'); if (f) window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 53); }); }
 }
 
 let quickDraft = { id: null, text: '', file: null, focus: false };
 let liveRendered = false;
-let shownPage = '', shownAt = 0;
+let shownPage = '';
+let searchTab = 'top', detailKey = '';
+const searched = new Set();
+
+function emptyBox(title, sub) {
+  const d = el('div', 'empty');
+  d.append(el('b', null, title)); if (sub) d.append(el('span', null, sub));
+  return d;
+}
+
+// topbar with a back arrow, a title and an optional second line
+function pageHead(title, sub, back = true) {
+  const bar = $('topbar'); bar.textContent = '';
+  if (back) { const b = el('button', 'back'); b.type = 'button'; b.title = 'Back'; b.innerHTML = ICONS.arrowLeft; b.onclick = goBack; bar.appendChild(b); }
+  else { const a = el('button', 'top-av'); a.type = 'button'; a.title = 'Menu'; const av = avatar(me); av.onclick = null; a.appendChild(av); a.onclick = openDrawer; bar.appendChild(a); }
+  const t = el('div', 'top-t'); t.appendChild(el('h1', null, title)); if (sub) t.appendChild(el('small', null, sub)); bar.appendChild(t);
+  if (!back && title === 'Home') { const l = el('span', 'top-logo'); l.innerHTML = DRAFTS_LOGO; bar.appendChild(l); }
+}
+
+function addTabs(list, current, pick) {
+  const tabs = $('tabs');
+  list.forEach(([k, l]) => { const b = el('button', current === k ? 'active' : ''); b.type = 'button'; b.appendChild(el('span', null, l)); b.onclick = () => pick(k); tabs.appendChild(b); });
+}
+
+// the search field sits in the right column, and moves to the top of Explore and search results
+function placeSearch() {
+  const box = $('searchBox'), bar = $('topbar');
+  if (view.t === 'explore' || view.t === 'search') {
+    if (box.parentNode !== bar) bar.appendChild(box);
+  } else {
+    const right = document.querySelector('.right');
+    if (box.parentNode !== right) right.prepend(box);
+  }
+}
+
+function feedItem(p, isHome) {
+  const targetId = getRepostOfId(p) || p.id;
+  const replies = isHome ? posts.filter(x => x.parent_id === targetId).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)) : [];
+  if (!replies.length) return postEl(p);
+  const group = el('div', 'thread-group');
+  group.appendChild(postEl(p, { hasThreadBottom: true }));
+  group.appendChild(postEl(replies[0], { isReply: true, hasThreadTop: true }));
+  if (replies.length > 1) {
+    const more = el('button', 'more-replies-btn', 'Show ' + (replies.length - 1) + ' more ' + (replies.length === 2 ? 'reply' : 'replies'));
+    more.onclick = e => { e.stopPropagation(); openPostDetail(targetId); };
+    group.appendChild(more);
+  }
+  return group;
+}
+
+function renderHome(feed) {
+  const fol = new Set(follows.filter(x => x.follower === me.id).map(x => x.followee)); fol.add(me.id);
+  let top = posts.filter(p => !p.parent_id && new Date(p.created_at).getTime() >= windowFloor && !pendingNew.has(p.id));
+  if (view.t === 'following') top = top.filter(p => fol.has(p.user_id));
+  if (!top.length) {
+    feed.appendChild(view.t === 'following' ? emptyBox('Welcome to Drafts!', 'When you follow people, their posts show up here.') : emptyBox('Welcome to Drafts!', 'No posts yet. Say something.'));
+    return;
+  }
+  top.forEach(p => feed.appendChild(feedItem(p, true)));
+}
+
+function trendRowsNow() {
+  if (trendRows) return trendRows;
+  const c = {}, cut = Date.now() - 7 * 864e5;
+  posts.forEach(p => { if (new Date(p.created_at) < cut) return; new Set((p.body || '').match(/#\w+/g) || []).forEach(t => { t = t.toLowerCase(); c[t] = (c[t] || 0) + 1; }); });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([tag, n]) => ({ tag, n }));
+}
+function trendItem(t, i) {
+  const r = el('button', 'trend-item'); r.type = 'button';
+  r.append(el('small', null, (i + 1) + ' · Trending on Drafts'), el('b', null, t.tag), el('small', null, t.n + (t.n === 1 ? ' post' : ' posts')));
+  r.onclick = () => openSearch(t.tag);
+  return r;
+}
+
+function suggestedPeople(limit) {
+  const fol = new Set(follows.filter(x => x.follower === me.id).map(x => x.followee)), cnt = id => follows.filter(x => x.followee === id).length;
+  return Object.values(profilesById).filter(u => u.id !== me.id && !fol.has(u.id) && visibleUser(u)).sort((a, b) => cnt(b.id) - cnt(a.id)).slice(0, limit);
+}
+
+function renderExplore(feed) {
+  const trends = trendRowsNow(), who = suggestedPeople(5);
+  if (trends.length) { feed.appendChild(el('h2', 'sec-h', 'Trends for you')); trends.forEach((t, i) => feed.appendChild(trendItem(t, i))); }
+  if (who.length) { feed.appendChild(el('h2', 'sec-h', 'Who to follow')); who.forEach(u => feed.appendChild(personRow(u, true))); }
+  const recent = posts.filter(p => !p.parent_id && !getRepostOfId(p) && p.user_id !== me.id).slice(0, 10);
+  if (recent.length) { feed.appendChild(el('h2', 'sec-h', 'Latest posts')); recent.forEach(p => feed.appendChild(postEl(p))); }
+  if (!trends.length && !who.length && !recent.length) feed.appendChild(emptyBox('Nothing to explore yet'));
+}
+
+async function searchServer(q) {
+  if (searched.has(q)) return; searched.add(q);
+  const like = '%' + q.replace(/^@/, '').replace(/[\\%_]/g, '\\$&') + '%';
+  try {
+    const { data } = await sb.from('posts').select(POST_SEL).ilike('body', like).order('created_at', { ascending: false }).limit(60);
+    const fresh = (data || []).filter(x => !posts.some(p => p.id === x.id) && !isHiddenUser(x.user_id) && !x.repost_of_id && (x.user_id === me.id || !myWords.length || !wordMuted(x.body)));
+    if (!fresh.length) return;
+    fresh.forEach(x => { if (!x.profiles) x.profiles = profilesById[x.user_id]; extraPosts.set(x.id, x); posts.push(x); });
+    posts.sort(byNewest);
+    (await fetchLikesFor(fresh.map(x => x.id))).forEach(l => likes.push(l));
+    if (view.t === 'search' && view.q.toLowerCase() === q) render(false);
+  } catch (e) { searched.delete(q); }
+}
+
+function renderSearch(feed) {
+  const q = view.q.toLowerCase(), bare = q.replace(/^@/, '');
+  if (!q) return;
+  searchServer(q);
+  const people = Object.values(profilesById).filter(u => visibleUser(u) && ((u.handle || '') + ' ' + (u.display_name || '')).toLowerCase().includes(bare));
+  const re = /^#\w+$/.test(q) ? new RegExp(q + '(?!\\w)', 'i') : null;
+  let found = posts.filter(p => !getRepostOfId(p) && (re ? re.test(p.body || '') : (p.body || '').toLowerCase().includes(q) || (authorOf(p).handle || '').toLowerCase() === bare));
+  if (searchTab === 'people') {
+    if (!people.length) feed.appendChild(emptyBox('No results for “' + view.q + '”', 'Try searching for something else.'));
+    else people.forEach(u => feed.appendChild(personRow(u, true)));
+    return;
+  }
+  if (searchTab === 'media') found = found.filter(p => p.image_url);
+  if (searchTab === 'top') {
+    const score = p => likes.filter(l => l.post_id === p.id).length + 2 * posts.filter(x => getRepostOfId(x) === p.id).length;
+    found = found.map(p => [score(p), p]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    if (people.length) { feed.appendChild(el('h2', 'sec-h', 'People')); people.slice(0, 3).forEach(u => feed.appendChild(personRow(u, true))); }
+  }
+  if (!found.length && !(searchTab === 'top' && people.length)) { feed.appendChild(emptyBox('No results for “' + view.q + '”', 'Try searching for something else.')); return; }
+  found.forEach(p => feed.appendChild(postEl(p, { showReplyContext: true })));
+}
+
+function profileMoreMenu(anchor, u) {
+  const url = location.href.split('#')[0] + '#/profile/' + u.handle;
+  const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Copied to clipboard'), () => toast('Could not copy the link', 'err'));
+  const items = [['Copy link to profile', copy, false, X_ICO.link]];
+  if (u.id !== me.id) items.push(
+    myMutes.has(u.id) ? ['Unmute @' + u.handle, () => clearBlock(u.id), false, X_ICO.mute] : ['Mute @' + u.handle, () => setBlock(u.id, 'mute'), false, X_ICO.mute],
+    myBlocks.has(u.id) ? ['Unblock @' + u.handle, () => clearBlock(u.id), false, X_ICO.block] : ['Block @' + u.handle, () => setBlock(u.id, 'block'), false, X_ICO.block],
+    ['Report @' + u.handle, () => openReport({ profile_id: u.id }), false, X_ICO.flag]);
+  popMenu(anchor, items);
+}
+
+function renderProfile(feed, head) {
+  const u = view.u;
+  const uReview = !!u.under_review && !isCurrentlyBanned(u);
+  const uBanned = isCurrentlyBanned(u) || uReview;
+  const banner = el('div', 'profile-banner');
+  if (u.banner_url) { banner.style.backgroundImage = `url("${u.banner_url}")`; banner.onclick = () => openLightbox(u.banner_url, 'Banner'); banner.classList.add('zoom'); }
+  head.appendChild(banner);
+  const header = el('div', 'profile-header');
+  const avWrap = el('div', 'profile-avatar-wrap');
+  const av = el('div', 'profile-avatar');
+  avatar(u, av, true);
+  if (u.avatar_url) { av.classList.add('zoom'); av.onclick = () => openLightbox(u.avatar_url, u.display_name); }
+  avWrap.appendChild(av);
+  const actions = el('div', 'profile-actions');
+  if (u.id === me.id) {
+    const editBtn = el('button', 'btn-outline', 'Edit profile'); editBtn.onclick = openEdit;
+    actions.appendChild(editBtn);
+  } else {
+    const more = el('button', 'btn-round'); more.type = 'button'; more.title = 'More'; more.innerHTML = X_ICO.more;
+    more.onclick = e => { e.stopPropagation(); profileMoreMenu(more, u); };
+    actions.appendChild(more);
+    if (!uBanned && !isHiddenUser(u.id)) {
+      const msg = el('button', 'btn-round'); msg.type = 'button'; msg.title = 'Message'; msg.innerHTML = X_ICO.mail;
+      msg.onclick = async () => { msg.disabled = true; await startDM(u.id); msg.disabled = false; };
+      actions.appendChild(msg);
+    }
+    actions.appendChild(followBtn(u));
+  }
+  avWrap.appendChild(actions);
+  header.appendChild(avWrap);
+
+  const nameRow = el('div', 'profile-name');
+  nameRow.appendChild(el('span', null, u.display_name));
+  const vb = verifyBadgeEl(u); if (vb) nameRow.appendChild(vb);
+  const aff = affiliatedEl(u); if (aff) nameRow.appendChild(aff);
+  if (u.badge) nameRow.appendChild(el('span', 'badge', u.badge));
+  header.appendChild(nameRow);
+  const handleRow = el('div', 'profile-handle', '@' + u.handle);
+  if (u.id !== me.id && follows.some(x => x.follower === u.id && x.followee === me.id)) handleRow.appendChild(el('span', 'follows-you', 'Follows you'));
+  header.appendChild(handleRow);
+  if (u.bio) { const bio = el('div', 'profile-bio'); rich(bio, u.bio, 'bio-link'); header.appendChild(bio); }
+  const meta = el('div', 'profile-meta');
+  const joined = new Date(u.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const item = (icon, node) => { const s = el('span', 'pm'); s.innerHTML = icon; s.appendChild(node); meta.appendChild(s); };
+  if (u.location) item(EP_ICO.pin, el('span', null, u.location));
+  const wu = webUrl(u.website);
+  if (wu) { const a = el('a', 'bio-link', webShow(wu)); a.href = wu; a.target = '_blank'; a.rel = 'noopener nofollow'; item(EP_ICO.link, a); }
+  item(ICONS.calendar, el('span', null, 'Joined ' + joined));
+  header.appendChild(meta);
+
+  const stats = el('div', 'profile-stats');
+  const stat = (n, label, mode) => { const b = el('button', 'stat-link'); b.type = 'button'; b.append(el('strong', null, fmtCount(n)), document.createTextNode(' ' + label)); b.onclick = () => { location.hash = '#/profile/' + u.handle + '/' + mode; }; stats.appendChild(b); };
+  stat(follows.filter(x => x.follower === u.id).length, 'Following', 'following');
+  const nf = follows.filter(x => x.followee === u.id).length;
+  stat(nf, nf === 1 ? 'Follower' : 'Followers', 'followers');
+  header.appendChild(stats);
+
+  if (u.id !== me.id) {
+    const mine = new Set(follows.filter(x => x.follower === me.id).map(x => x.followee));
+    const mu = follows.filter(x => x.followee === u.id && mine.has(x.follower) && profilesById[x.follower] && visibleUser(profilesById[x.follower])).map(x => profilesById[x.follower]);
+    if (mu.length) {
+      const row = el('div', 'profile-mutual'), avs = el('span', 'mutual-avs');
+      mu.slice(0, 3).forEach(x => avs.appendChild(avatar(x)));
+      const rest = mu.length - 2;
+      row.append(avs, el('span', null, 'Followed by ' + mu.slice(0, 2).map(x => x.display_name).join(rest > 0 ? ', ' : ' and ') + (rest > 0 ? ', and ' + rest + ' other' + (rest > 1 ? 's' : '') + ' you follow' : '')));
+      header.appendChild(row);
+    }
+  }
+  head.appendChild(header);
+
+  const tabList = [['posts', 'Posts'], ['replies', 'Replies'], ['media', 'Media'], ...(u.id === me.id ? [['likes', 'Likes']] : [])];
+  if (!tabList.some(t => t[0] === profileTab)) profileTab = 'posts';
+  addTabs(tabList, profileTab, k => { profileTab = k; render(); });
+
+  const total = posts.filter(p => p.user_id === u.id).length;
+  pageHead(u.display_name, uBanned ? (uReview ? 'Under review' : 'Suspended') : total + (total === 1 ? ' post' : ' posts'));
+
+  if (uBanned) { feed.appendChild(renderSuspendedFeedNotice(uReview)); return; }
+  if (myBlocks.has(u.id) || blockedMe.has(u.id)) { feed.appendChild(myBlocks.has(u.id) ? emptyBox('@' + u.handle + ' is blocked', 'You can unblock them from the ⋯ menu.') : emptyBox('You’re blocked', 'You can’t see @' + u.handle + '’s posts.')); return; }
+  if (myMutes.has(u.id)) { feed.appendChild(emptyBox('@' + u.handle + ' is muted', 'You can unmute them from the ⋯ menu.')); return; }
+
+  const who = u.id === me.id ? 'You haven’t' : '@' + u.handle + ' hasn’t';
+  let list = [], pin = null;
+  if (profileTab === 'posts') {
+    list = posts.filter(p => p.user_id === u.id && !p.parent_id);
+    pin = u.pinned_post_id ? list.find(p => String(p.id) === String(u.pinned_post_id)) : null;
+    if (pin) list = [pin, ...list.filter(p => p !== pin)];
+  } else if (profileTab === 'replies') list = posts.filter(p => p.user_id === u.id && !!p.parent_id);
+  else if (profileTab === 'media') list = posts.filter(p => p.user_id === u.id && p.image_url && !getRepostOfId(p));
+  else list = likes.filter(l => l.user_id === u.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(l => posts.find(p => String(p.id) === String(l.post_id))).filter(Boolean);
+
+  if (!list.length) {
+    feed.appendChild(emptyBox(who + ({ posts: ' posted', replies: ' replied', media: ' posted any media', likes: ' liked any posts' })[profileTab] + ' yet'));
+    return;
+  }
+  if (profileTab === 'media') {
+    const grid = el('div', 'media-grid');
+    list.forEach(p => { const b = el('button'); b.type = 'button'; b.title = p.image_alt || 'Open post'; const i = el('img'); i.src = p.image_url; i.alt = p.image_alt || ''; i.loading = 'lazy'; b.appendChild(i); b.onclick = () => openPostDetail(p.id); grid.appendChild(b); });
+    feed.appendChild(grid); return;
+  }
+  list.forEach(p => feed.appendChild(postEl(p, { pinned: p === pin, isReply: profileTab === 'replies', showReplyContext: profileTab !== 'posts' })));
+}
+
+function renderFollows(feed) {
+  const u = view.u, mode = view.mode;
+  pageHead(u.display_name, '@' + u.handle);
+  addTabs([['followers', 'Followers'], ['following', 'Following']], mode, k => { location.hash = '#/profile/' + u.handle + '/' + k; });
+  const ids = mode === 'following' ? follows.filter(x => x.follower === u.id).map(x => x.followee) : follows.filter(x => x.followee === u.id).map(x => x.follower);
+  const people = ids.map(i => profilesById[i]).filter(x => x && visibleUser(x));
+  if (!people.length) { feed.appendChild(mode === 'following' ? emptyBox('Not following anyone', 'Accounts they follow will be listed here.') : emptyBox('Looking for followers?', 'When someone follows this account, they’ll show up here.')); return; }
+  people.forEach(x => feed.appendChild(personRow(x, true)));
+}
+
+function openPeople(title, ids) {
+  const box = el('div', 'people-list');
+  [...new Set(ids)].map(i => profilesById[i]).filter(x => x && visibleUser(x)).forEach(u => box.appendChild(personRow(u, true)));
+  const close = mkModal(title, box, []);
+  box.addEventListener('click', e => { if (e.target.closest('.pp') && !e.target.closest('button')) close(); });
+}
+
 function render(animate = true) {
   // Messages keeps its two-pane chrome. Background refreshes only redraw the conversation list.
   // Switching chats reuses the list pane so the composer draft and list scroll stay put.
@@ -1893,288 +2012,81 @@ function render(animate = true) {
     dmSwitchPane();
     return;
   }
-  const feed = $('feed');
-  const page = [view.t, view.u?.id, view.postId, view.v, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : ''].join('|');
-  // only a real page change animates; 80ms covers the click + hashchange double render
-  const wasHome = /^(all|following)\|/.test(shownPage || '');
-  if (animate) {
-    if (page !== shownPage) {
-      shownPage = page; shownAt = Date.now();
-      document.body.classList.toggle('intro-head', !wasHome);
-    } else if (Date.now() - shownAt > 80) animate = false;
-  }
-  if (!animate) document.body.classList.remove('intro-head');
-  if (animate) {
-    feed.style.animation = 'none';
-    feed.offsetHeight;
-    feed.style.animation = null;
-    feed.classList.remove('stagger'); void feed.offsetWidth; feed.classList.add('stagger');
-  } else feed.classList.remove('stagger');
-
-  const tabs = $('tabs'); tabs.textContent = '';
-  const head = $('head'); head.textContent = '';
-  const topbar = $('topbar');
-
+  const feed = $('feed'), tabs = $('tabs'), head = $('head'), topbar = $('topbar');
+  const isHome = view.t === 'all' || view.t === 'following';
+  shownPage = [view.t, view.u?.id, view.postId].join('|');
+  document.body.dataset.view = view.t;
+  if (view.t !== 'search' && document.activeElement !== $('searchInput')) $('searchInput').value = '';
   document.body.classList.toggle('on-dm', view.t === 'dm'); document.body.classList.toggle('dm-chat', view.t === 'dm' && !!view.cid);
-  const isHomeFeed = view.t === 'all' || view.t === 'following';
-  updateNewBar(isHomeFeed);
-
-  if (isHomeFeed) {
-    [['all','For you'],['following','Following']].forEach(([k,l])=>{
-      const b=el('button', view.t===k?'active':'', l);
-      b.onclick=()=>{localStorage.setItem('drafts_home_tab', k); pendingNew.clear(); view={t:k}; location.hash = k==='all' ? '' : '#/following'; render();};
-      tabs.appendChild(b);
-    });
-    $('inlineComposer').classList.remove('hide');
-    topbar.innerHTML = `<span id="topbarTitle">Home</span>`;
-  } else {
-    $('inlineComposer').classList.add('hide');
-  }
+  // the search box may be inside the topbar: keep it (and its focus) while the rest is rebuilt
+  const typing = document.activeElement === $('searchInput');
+  if (view.t !== 'explore' && view.t !== 'search') placeSearch();
+  tabs.textContent = ''; head.textContent = '';
+  updateNewBar(isHome);
+  $('inlineComposer').classList.toggle('hide', !isHome);
 
   if (view.t === 'notifs') { renderNotifs(feed, tabs, topbar); return; }
-  if (view.t === 'dm') { renderDM(feed, tabs, topbar); return; }
+  if (view.t === 'dm') { topbar.textContent = ''; renderDM(feed, tabs, topbar); return; }
+  feed.textContent = '';
 
-  if (view.t === 'bookmarks') {
-    topbar.innerHTML = '<span id="topbarTitle">Bookmarks</span>';
-    feed.textContent = '';
+  if (isHome) {
+    pageHead('Home', '', false);
+    addTabs([['all', 'For you'], ['following', 'Following']], view.t, k => {
+      if (view.t === k) { revealNew(); return; }
+      localStorage.setItem('drafts_home_tab', k); pendingNew.clear(); view = { t: k }; location.hash = k === 'all' ? '' : '#/following'; render();
+    });
+    renderHome(feed);
+  } else if (view.t === 'explore' || view.t === 'search') {
+    const box = $('searchBox');
+    [...topbar.children].forEach(c => { if (c !== box) c.remove(); });
+    if (view.t === 'search') { const b = el('button', 'back'); b.type = 'button'; b.title = 'Back'; b.innerHTML = ICONS.arrowLeft; b.onclick = goBack; topbar.prepend(b); }
+    placeSearch();
+    if (typing) $('searchInput').focus();
+    if (view.t === 'search') {
+      if (document.activeElement !== $('searchInput')) $('searchInput').value = view.q;
+      addTabs([['top', 'Top'], ['latest', 'Latest'], ['people', 'People'], ['media', 'Media']], searchTab, k => { searchTab = k; render(); });
+      renderSearch(feed);
+    } else renderExplore(feed);
+  } else if (view.t === 'bookmarks') {
+    pageHead('Bookmarks', '@' + me.handle);
     const saved = posts.filter(p => bookmarkIds.has(String(p.id)));
-    if (!saved.length) feed.appendChild(el('div', 'empty', 'Nothing saved yet. Use ⋯ on any post to bookmark it.'));
-    else saved.forEach(p => feed.appendChild(postEl(p)));
-    return;
-  }
-
-  if (view.t === 'missing') {
-    topbar.innerHTML = `<button class="back" onclick="goHome()" title="Back">${ICONS.arrowLeft}</button><div><div>Profile</div></div>`;
-    feed.textContent = '';
+    if (!saved.length) feed.appendChild(emptyBox('Save posts for later', 'Bookmark posts to easily find them again.'));
+    else saved.forEach(p => feed.appendChild(postEl(p, { showReplyContext: true })));
+  } else if (view.t === 'missing') {
+    pageHead('Profile');
     feed.appendChild(notFoundBox('This account doesn’t exist', 'Try searching for another.'));
-    return;
+  } else if (view.t === 'post') {
+    renderPostDetail(feed);
+  } else if (view.t === 'user') {
+    renderProfile(feed, head);
+  } else if (view.t === 'follows') {
+    renderFollows(feed);
   }
-
-  if (view.t === 'post') {
-    feed.textContent = '';
-    renderPostDetail(feed, topbar);
-    return;
-  }
-
-  if (view.t==='user') {
-    const u = view.u;
-    const uReview = !!u.under_review && !isCurrentlyBanned(u);
-    const uBanned = isCurrentlyBanned(u) || uReview;
-    const banner = el('div','profile-banner');
-    if (u.banner_url) banner.style.backgroundImage = `url("${u.banner_url}")`;
-    head.appendChild(banner);
-    const header = el('div','profile-header');
-    const avWrap = el('div','profile-avatar-wrap');
-    const av = el('div','profile-avatar');
-    avatar(u, av, true);
-    avWrap.appendChild(av);
-    const actions = el('div','profile-actions');
-    if (u.id === me.id) {
-      const editBtn = el('button','btn-outline','Edit profile');
-      editBtn.onclick = openEdit;
-      actions.appendChild(editBtn);
-    } else {
-      const isF = follows.some(x => x.follower === me.id && x.followee === u.id);
-      const fb = el('button', isF ? 'btn-outline' : 'btn-follow', isF ? 'Following' : 'Follow');
-      fb.onclick = () => { fb.disabled = true; toggleFollow(u.id); };
-      if (!uBanned && !isHiddenUser(u.id)) {
-        const msg = el('button', 'btn-outline', 'Message'); msg.type = 'button';
-        msg.onclick = async () => { msg.disabled = true; await startDM(u.id); msg.disabled = false; };
-        actions.appendChild(msg);
-      }
-      actions.appendChild(fb);
-      const mb = el('button', 'btn-outline more-btn2', '⋯'); mb.type = 'button';
-      mb.onclick = e => { e.stopPropagation(); popMenu(mb, [
-        ['Copy profile link', () => { const l = location.href.split('#')[0] + '#/profile/' + u.handle; (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Link copied'), () => toast('Could not copy the link', 'err')); }],
-        myMutes.has(u.id) ? ['Unmute @' + u.handle, () => clearBlock(u.id)] : ['Mute @' + u.handle, () => setBlock(u.id, 'mute')],
-        myBlocks.has(u.id) ? ['Unblock @' + u.handle, () => clearBlock(u.id)] : ['Block @' + u.handle, () => setBlock(u.id, 'block'), true],
-        ['Report @' + u.handle, () => openReport({ profile_id: u.id }), true]]); };
-      actions.appendChild(mb);
-    }
-    avWrap.appendChild(actions);
-    header.appendChild(avWrap);
-    const nameRow = el('div','profile-name');
-    nameRow.appendChild(document.createTextNode(u.display_name));
-    const vb = verifyBadgeEl(u);
-    if (vb) nameRow.appendChild(vb);
-    const aff = affiliatedEl(u);
-    if (aff) nameRow.appendChild(aff);
-    if (u.badge) nameRow.appendChild(el('span','badge', u.badge));
-    header.appendChild(nameRow);
-    header.appendChild(el('div','profile-handle', '@'+u.handle));
-    if (u.bio) {
-      const bioEl = el('div','profile-bio');
-      rich(bioEl, u.bio, 'bio-link');
-      header.appendChild(bioEl);
-    }
-    const meta = el('div','profile-meta');
-    const joined = new Date(u.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    { const wu = webUrl(u.website); meta.innerHTML = (u.location ? `${EP_ICO.pin}<span>${esc(u.location)}</span>` : '') + (wu ? `${EP_ICO.link}<a class="bio-link" href="${esc(wu)}" target="_blank" rel="noopener nofollow" onclick="event.stopPropagation()">${esc(webShow(wu))}</a>` : '') + `${ICONS.calendar}<span>Joined ${joined}</span>`; }
-    header.appendChild(meta);
-    const followersCount = follows.filter(x => x.followee === u.id).length;
-    const followingCount = follows.filter(x => x.follower === u.id).length;
-    const stats = el('div','profile-stats');
-
-    const followingBtn = el('button', 'stat-link');
-    followingBtn.innerHTML = `<strong>${followingCount}</strong> Following`;
-    followingBtn.onclick = () => openFollowModal(u.id, 'following');
-
-    const followersBtn = el('button', 'stat-link');
-    followersBtn.innerHTML = `<strong>${followersCount}</strong> Followers`;
-    followersBtn.onclick = () => openFollowModal(u.id, 'followers');
-
-    stats.append(followingBtn, followersBtn);
-    header.appendChild(stats);
-    if (u.id !== me.id) {
-      const mine = new Set(follows.filter(x => x.follower === me.id).map(x => x.followee));
-      const mu = follows.filter(x => x.followee === u.id && mine.has(x.follower) && profilesById[x.follower] && visibleUser(profilesById[x.follower])).map(x => profilesById[x.follower]);
-      if (mu.length) { const rest = mu.length - 2; header.appendChild(el('div', 'profile-mutual', 'Followed by ' + mu.slice(0, 2).map(x => x.display_name).join(', ') + (rest > 0 ? ' and ' + rest + ' other' + (rest > 1 ? 's' : '') + ' you follow' : ''))); }
-    }
-    head.appendChild(header);
-
-    [['posts','Posts'],['replies','Replies'],['reposts','Reposts'],['media','Media'],...(u.id === me.id ? [['likes','Likes']] : [])].forEach(([key, label]) => {
-      const tb = el('button', profileTab === key ? 'active' : '', label);
-      tb.onclick = () => { profileTab = key; render(); };
-      tabs.appendChild(tb);
-    });
-
-    const userPostCount = posts.filter(p => p.user_id === u.id && !p.parent_id && !getRepostOfId(p)).length;
-    topbar.innerHTML = `
-      <button class="back" onclick="goHome()" title="Back">${ICONS.arrowLeft}</button>
-      <div>
-        <div>${esc(u.display_name)}</div>
-        <small>${uBanned ? (uReview ? 'Under review' : 'Suspended') : userPostCount + ' posts'}</small>
-      </div>
-    `;
-
-    feed.textContent = '';
-    if (uBanned) {
-      feed.appendChild(renderSuspendedFeedNotice(uReview));
-      return;
-    }
-
-    let list = [], pin = null;
-    if (profileTab === 'posts') {
-      list = posts.filter(p => p.user_id === u.id && !p.parent_id && !getRepostOfId(p));
-      pin = u.pinned_post_id ? list.find(p => String(p.id) === String(u.pinned_post_id)) : null;
-      if (pin) list = [pin, ...list.filter(p => p !== pin)];
-    } else if (profileTab === 'replies') {
-      list = posts.filter(p => p.user_id === u.id && !!p.parent_id);
-    } else if (profileTab === 'reposts') {
-      list = posts.filter(p => p.user_id === u.id && !!getRepostOfId(p));
-    } else if (profileTab === 'media') {
-      list = posts.filter(p => p.user_id === u.id && p.image_url && !getRepostOfId(p));
-    } else if (profileTab === 'likes') {
-      list = likes.filter(l => l.user_id === u.id).map(l => posts.find(p => String(p.id) === String(l.post_id))).filter(Boolean);
-    }
-
-    if (searchQuery) {
-      list = list.filter(p => (p.body || '').toLowerCase().includes(searchQuery));
-    }
-
-    if (!list.length) {
-      const emptyMsg = profileTab === 'replies'
-        ? 'No replies yet.'
-        : profileTab === 'reposts'
-          ? 'No reposts yet.'
-          : profileTab === 'media' ? 'No media yet.' : profileTab === 'likes' ? 'No likes yet.' : 'No posts yet.';
-      feed.appendChild(el('div', 'empty', emptyMsg));
-      return;
-    }
-
-    list.forEach(p => {
-      if (pin && p === pin && !searchQuery) feed.appendChild(el('div', 'repost-banner', '📌 Pinned post'));
-      feed.appendChild(postEl(p, {
-        isReply: profileTab === 'replies',
-        showReplyContext: profileTab === 'replies'
-      }));
-    });
-    return;
-  }
-
-  if (view.t==='tag') {
-    topbar.innerHTML = `
-      <button class="back" onclick="goHome()" title="Back">${ICONS.arrowLeft}</button>
-      <div>${esc(view.v)}</div>
-    `;
-  }
-
-  feed.textContent='';
-  if (searchQuery && view.t === 'all') peopleResults(feed);
-  const fol=new Set(follows.filter(x=>x.follower===me.id).map(x=>x.followee)); fol.add(me.id);
-  let top=posts.filter(p=>!p.parent_id && new Date(p.created_at).getTime() >= windowFloor);
-  if (isHomeFeed && !searchQuery) top = top.filter(p => !pendingNew.has(p.id));
-  if (view.t==='following') top=top.filter(p=>fol.has(p.user_id));
-  if (view.t==='tag') { const re = new RegExp(view.v + '(?!\\w)', 'i'); top = posts.filter(p => !p.parent_id && re.test(p.body || '')); }
-  if (searchQuery) {
-    top = top.filter(p =>
-      (p.body||'').toLowerCase().includes(searchQuery) ||
-      p.profiles?.display_name?.toLowerCase().includes(searchQuery) ||
-      p.profiles?.handle?.toLowerCase().includes(searchQuery)
-    );
-  }
-
-  if (!top.length) {
-    feed.appendChild(el('div','empty', searchQuery ? 'No results for “' + searchQuery + '”.' : view.t === 'tag' ? 'No posts with ' + view.v + ' yet.' : view.t === 'following' ? 'Nothing here yet. Follow some people to see their posts.' : 'No posts yet. Say something.'));
-    return;
-  }
-
-  top.forEach(p=>{
-    const targetId = getRepostOfId(p) || p.id;
-    const postReplies = posts
-      .filter(x => x.parent_id === targetId)
-      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-
-    const hasPreviewReply = isHomeFeed && postReplies.length > 0;
-    const group = el('div', hasPreviewReply ? 'thread-group' : '');
-    group.appendChild(postEl(p, {
-      isReply: false,
-      hasThreadBottom: hasPreviewReply
-    }));
-
-    if (hasPreviewReply) {
-      group.appendChild(postEl(postReplies[0], {
-        isReply: true,
-        showReplyContext: false,
-        hasThreadTop: true,
-        hasThreadBottom: postReplies.length > 1
-      }));
-
-      if (postReplies.length > 1) {
-        const moreBtn = el('button', 'more-replies-btn', `View all ${postReplies.length} replies`);
-        moreBtn.onclick = e => { e.stopPropagation(); openPostDetail(targetId); };
-        group.appendChild(moreBtn);
-      }
-    }
-
-    feed.appendChild(group);
-  });
 }
 
-$('searchInput').addEventListener('input', e => {
-  searchQuery = e.target.value.trim().toLowerCase();
-  render(false);
-});
 (function () {
   const inp = $('searchInput'), box = $('sugg');
   function draw() {
-    const q = inp.value.trim().toLowerCase().replace(/^[#@]/, '');
+    const raw = inp.value.trim(), q = raw.toLowerCase().replace(/^[#@]/, '');
     box.textContent = '';
-    if (!q || document.activeElement !== inp) { box.classList.add('hide'); return; }
-    const goUser = u => { inp.value = ''; searchQuery = ''; box.classList.add('hide'); inp.blur(); openProfile(u.handle); };
-    const goTag = t => { inp.value = t; searchQuery = t; box.classList.add('hide'); inp.blur(); if (view.t !== 'all' && view.t !== 'following') goHome(); else render(false); };
-    const users = Object.values(profilesById).filter(u => visibleUser(u) && ((u.handle || '').toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q))).slice(0, 4);
+    if (document.activeElement !== inp) { box.classList.add('hide'); return; }
+    if (!q) { box.appendChild(el('div', 'sugg-empty', 'Try searching for people or posts')); box.classList.remove('hide'); return; }
+    const row = (icon, title, sub, fn) => { const r = el('div', 'sugg-row'); r.setAttribute('role', 'option'); const t = el('div'); t.appendChild(el('b', null, title)); if (sub) t.appendChild(el('small', null, sub)); r.append(icon, t); r.onmousedown = e => { e.preventDefault(); inp.blur(); fn(); }; box.appendChild(r); };
+    const lens = () => { const i = el('div', 'sugg-tag'); i.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4.500 4.500"/></svg>'; return i; };
+    row(lens(), 'Search for “' + raw + '”', '', () => openSearch(raw));
     const tags = new Map();
     posts.forEach(p => ((p.body || '').match(/#\w+/g) || []).forEach(t => { const k = t.toLowerCase(); if (k.includes(q)) tags.set(k, (tags.get(k) || 0) + 1); }));
-    const tagRows = [...tags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-    users.forEach(u => { const r = el('div', 'sugg-row'); r.setAttribute('role', 'option'); const t = el('div'); t.append(el('b', null, u.display_name || u.handle), el('small', null, '@' + u.handle)); r.append(avatar(u), t); r.onmousedown = e => { e.preventDefault(); goUser(u); }; box.appendChild(r); });
-    tagRows.forEach(([t, n]) => { const r = el('div', 'sugg-row'); r.setAttribute('role', 'option'); const ic = el('div', 'sugg-tag', '#'), tx = el('div'); tx.append(el('b', null, t), el('small', null, n + (n === 1 ? ' post' : ' posts'))); r.append(ic, tx); r.onmousedown = e => { e.preventDefault(); goTag(t); }; box.appendChild(r); });
-    if (!users.length && !tagRows.length) box.appendChild(el('div', 'sugg-empty', 'No people or hashtags match “' + q + '”.'));
+    [...tags.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(([t, n]) => row(el('div', 'sugg-tag', '#'), t, n + (n === 1 ? ' post' : ' posts'), () => openSearch(t)));
+    Object.values(profilesById).filter(u => visibleUser(u) && ((u.handle || '').toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q))).slice(0, 5)
+      .forEach(u => { const a = avatar(u); a.onclick = null; row(a, u.display_name || u.handle, '@' + u.handle, () => { inp.value = ''; openProfile(u.handle); }); });
     box.classList.remove('hide');
   }
   inp.addEventListener('input', draw); inp.addEventListener('focus', draw);
   inp.addEventListener('blur', () => setTimeout(() => box.classList.add('hide'), 120));
-  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { box.classList.add('hide'); inp.blur(); } });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { box.classList.add('hide'); inp.blur(); }
+    if (e.key === 'Enter' && inp.value.trim()) { const v = inp.value.trim(); inp.blur(); openSearch(v); }
+  });
 })();
 
 /* accessibility: labels for icon-only buttons, tooltips on the nav, keyboard-openable posts, Esc closes menus */
@@ -2194,106 +2106,151 @@ $('searchInput').addEventListener('input', e => {
   pass();
 })();
 
+// remember where each page was scrolled, so Back returns you to the same spot
+const navStack = [], scrollMem = new Map();
+let curHash = location.hash;
+addEventListener('scroll', () => { if (location.hash === curHash) scrollMem.set(curHash, scrollY); }, { passive: true });
+function trackRoute() {
+  const h = location.hash;
+  if (navStack.length > 1 && navStack[navStack.length - 2] === h) { navStack.pop(); curHash = h; return scrollMem.get(h) || 0; }
+  if (navStack[navStack.length - 1] === h) { curHash = h; return null; }
+  navStack.push(h); curHash = h; return 0;
+}
+function goBack() { if (navStack.length > 1) history.back(); else goHome(); }
+
 function goHome() {
   const tt = localStorage.getItem('drafts_home_tab') === 'following' ? 'following' : 'all';
+  const again = view.t === 'all' || view.t === 'following';
   pendingNew.clear();
   view = { t: tt };
+  setNav('navHome');
   location.hash = tt === 'following' ? '#/following' : '';
-  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-  $('navHome').classList.add('active');
   render();
+  if (again) { window.scrollTo({ top: 0, behavior: 'smooth' }); load(); }
 }
 function openMyProfile() { openProfile(me.handle); }
 function setNav(id) { document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.id === id)); }
-function openTag(tag) {
-  const h = '#/tag/' + encodeURIComponent(tag.replace(/^#/, ''));
-  if (location.hash === h) handleRoute(); else location.hash = h;
+function go(h) { if (location.hash === h) handleRoute(); else location.hash = h; }
+function openTag(tag) { go('#/tag/' + encodeURIComponent(tag.replace(/^#/, ''))); }
+function openSearch(q) { q = q.trim(); if (!q) return; searchTab = 'top'; searched.delete(q.toLowerCase()); go('#/search/' + encodeURIComponent(q)); }
+function openExplore() {
+  if (view.t === 'explore') { $('searchInput').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  $('searchInput').value = ''; go('#/explore');
 }
-function openProfile(handle) {
-  profileTab = 'posts';
-  if (location.hash === '#/profile/' + handle) handleRoute(); else location.hash = '#/profile/' + handle;
-  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-  if (String(handle).toLowerCase() === me.handle.toLowerCase()) $('navProfile').classList.add('active');
-}
-function openPostDetail(postId) {
-  detailSubView = 'replies';
-  location.hash = '#/post/' + postId;
-}
+function openProfile(handle) { profileTab = 'posts'; go('#/profile/' + handle); }
+function openPostDetail(postId) { detailSubView = 'replies'; go('#/post/' + postId); }
 
 async function handleRoute() {
   if (!me || !booted) return;   // signed out or locked out: nothing to draw
   const hash = location.hash.slice(1);
+  const restore = trackRoute();
+  const settle = () => { if (restore !== null) window.scrollTo(0, restore); };
   if (adminRoute(hash)) { shownPage = ''; return; }
-  if (hash === '/notifications') { ntView = ntSeen(); view = { t: 'notifs' }; document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active')); $('navNotifs').classList.add('active'); render(); return; }
+  const safe = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+  if (hash === '/notifications') { ntView = ntSeen(); view = { t: 'notifs' }; setNav('navNotifs'); render(); return settle(); }
   if (hash === '/messages' || hash.startsWith('/messages/')) {
     const cid = hash.slice(10) || null;
     const keep = view.t === 'dm' && dm.split && dm.split.isConnected;
     view = { t: 'dm', cid };
     shownPage = '';
     if (!keep) dm.split = null;
-    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-    $('navDM').classList.add('active');
+    setNav('navDM');
     render();
     return;
   }
-  if (hash === '/bookmarks') { view = { t: 'bookmarks' }; setNav('navBookmarks'); render(); return; }
-  if (hash.startsWith('/tag/')) {
-    const name = (hash.slice(5).match(/^[\w%]*/) || [''])[0];
-    let v = name; try { v = decodeURIComponent(name); } catch (e) {}
-    view = { t: 'tag', v: '#' + v.replace(/\W/g, '') }; setNav(''); render(); window.scrollTo(0, 0); return;
+  if (hash === '/bookmarks') { view = { t: 'bookmarks' }; setNav('navBookmarks'); render(); return settle(); }
+  if (hash === '/explore') { view = { t: 'explore' }; setNav('navExplore'); render(); return settle(); }
+  if (hash.startsWith('/search/') || hash.startsWith('/tag/')) {
+    const q = hash.startsWith('/tag/') ? '#' + safe(hash.slice(5)).replace(/\W/g, '') : safe(hash.slice(8));
+    view = { t: 'search', q }; setNav('navExplore'); $('searchInput').value = q; render(); return settle();
   }
   if (hash.startsWith('/post/')) {
     setNav('');
-    const postId = hash.replace('/post/', '');
-    view = { t: 'post', postId };
+    view = { t: 'post', postId: hash.slice(6) };
     render();
-    return;
+    return settle();
   }
   if (hash.startsWith('/profile/')) {
-    const handle = hash.replace('/profile/', '').toLowerCase();
+    const [handle, mode] = hash.slice(9).toLowerCase().split('/');
     let data = null;
     try { const r = await sb.from('profiles').select('*').ilike('handle', handle.replace(/[\\%_]/g, '\\$&')).maybeSingle(); data = r.data; } catch (e) {}
     if (!me || location.hash.slice(1) !== hash) return;   // moved on while the profile was loading
-    if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) { setNav(data.id === me.id ? 'navProfile' : ''); view = { t: 'user', u: data }; render(); return; }
-    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+    if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) {
+      setNav(data.id === me.id ? 'navProfile' : '');
+      view = mode === 'followers' || mode === 'following' ? { t: 'follows', u: data, mode } : { t: 'user', u: data };
+      render(); return settle();
+    }
+    setNav('');
     view = { t: 'missing' }; render(); return;
   }
   setNav('navHome');
-  if (hash === '/following') { view = { t: 'following' }; render(); return; }
-  if (hash === '' && localStorage.getItem('drafts_home_tab') === 'following') { history.replaceState(null, '', '#/following'); view = { t: 'following' }; render(); return; }
+  if (hash === '/following') { view = { t: 'following' }; render(); return settle(); }
+  if (hash === '' && localStorage.getItem('drafts_home_tab') === 'following') { history.replaceState(null, '', '#/following'); curHash = location.hash; navStack[navStack.length - 1] = curHash; view = { t: 'following' }; render(); return settle(); }
   view = { t: 'all' };
   render();
+  settle();
 }
 window.addEventListener('hashchange', handleRoute);
 
+// slide-in menu on phones (opened from your photo)
+function openDrawer() {
+  document.querySelectorAll('.drawer-bg').forEach(n => n.remove());
+  const bg = el('div', 'drawer-bg'), d = el('div', 'drawer');
+  const close = () => { bg.classList.add('out'); setTimeout(() => bg.remove(), 200); };
+  bg.onclick = e => { if (e.target === bg) close(); };
+  const av = avatar(me); av.onclick = () => { close(); openMyProfile(); };
+  const name = el('b', null, me.display_name); const vb = verifyBadgeEl(me); if (vb) name.appendChild(vb);
+  const stats = el('div', 'profile-stats');
+  [['Following', follows.filter(x => x.follower === me.id).length, 'following'], ['Followers', follows.filter(x => x.followee === me.id).length, 'followers']].forEach(([l, n, m]) => {
+    const b = el('button', 'stat-link'); b.append(el('strong', null, n), document.createTextNode(' ' + l)); b.onclick = () => { close(); location.hash = '#/profile/' + me.handle + '/' + m; }; stats.appendChild(b);
+  });
+  d.append(av, name, el('small', null, '@' + me.handle), stats);
+  const item = (icon, label, fn) => { const b = el('button', 'dr-item'); const i = el('span'); i.innerHTML = icon; b.append(i, el('span', null, label)); b.onclick = () => { close(); fn(); }; d.appendChild(b); };
+  item(X_ICO.user, 'Profile', openMyProfile);
+  item(X_ICO.bm, 'Bookmarks', openBookmarks);
+  item(X_ICO.blog, 'Blog', () => { location.href = 'blog/'; });
+  item(X_ICO.plusSeal, 'Plus', openPlus);
+  if (me.is_admin || me.is_bug_tester) item(X_ICO.grid, me.is_admin ? 'Admin' : 'Tickets', () => openAdmin());
+  item(X_ICO.gear, 'Settings and privacy', openSettings);
+  item(X_ICO.out, 'Accounts', () => window.__acm($('mePill')));
+  bg.appendChild(d); document.body.appendChild(bg);
+}
+
 function openCompose(opts = {}) {
-  if (opts.replyTarget) replyTo = opts.replyTarget;
-  if (opts.quote) quoteTarget = opts.quote;
+  replyTo = opts.replyTarget || null;
+  quoteTarget = opts.quote || null;
   updateQuotePreviews();
 
-  $('composeModal').classList.remove('hide');
-  $('modalTxt').value = '';
-  $('modalCnt').textContent = cntText(0);
-  $('modalSend').disabled = !quoteTarget;
-  setAttachment(true, null);
-
+  const ctx = $('modalReplyTo'); ctx.textContent = '';
   if (replyTo) {
-    $('modalCtx').textContent = 'Replying to @' + (replyTo.profiles?.handle || 'user') + ' · tap to cancel';
-    $('modalCtx').classList.remove('hide');
-    $('modalTxt').placeholder = 'Post your reply';
-  } else {
-    $('modalCtx').classList.add('hide');
-    $('modalTxt').placeholder = quoteTarget ? 'Add a comment...' : "What's happening?";
+    const a = authorOf(replyTo), row = el('div', 'reply-orig'), col = el('div', 'post-av-col'), b = el('div', 'post-body');
+    const av = avatar(a); av.onclick = null; col.appendChild(av);
+    const head = nameLine(a); head.append(el('span', 'dot', '·'), el('span', 'time', ago(replyTo.created_at)));
+    b.append(head, el('div', 'content', replyTo.body || 'Photo'));
+    const to = el('div', 'reply-target-label', 'Replying to '); to.appendChild(el('span', 'reply-handle', '@' + a.handle)); b.appendChild(to);
+    row.append(col, b); ctx.appendChild(row);
   }
+  $('composeModal').classList.remove('hide');
+  $('composeModal').classList.toggle('replying', !!replyTo);
+  let saved = '';
+  try { saved = !replyTo && !quoteTarget ? localStorage.getItem('drafts_modal:' + me.id) || '' : ''; } catch (e) {}
+  $('modalTxt').value = saved;
+  $('modalTxt').placeholder = replyTo ? 'Post your reply' : quoteTarget ? 'Add a comment' : 'What’s happening?';
+  $('modalSend').textContent = replyTo ? 'Reply' : 'Post';
+  setAttachment(true, null);
+  drawCount('modalTxt');
   $('modalTxt').focus();
 }
 
 function closeCompose() {
   if ($('composeModal').classList.contains('hide')) return;
   $('composeModal').classList.add('hide');
-  // an abandoned reply or quote must not attach itself to the next post
+  // an unsent new post is kept as a draft; replies and quotes are thrown away
+  if (me && !replyTo && !quoteTarget) {
+    try { const v = $('modalTxt').value; v.trim() ? localStorage.setItem('drafts_modal:' + me.id, v) : localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {}
+  }
   replyTo = null; quoteTarget = null;
-  $('ctx').classList.add('hide'); updateQuotePreviews(); syncSend(false);
+  updateQuotePreviews(); syncSend(false);
 }
 
 function openSettings() {
@@ -2303,13 +2260,6 @@ function openSettings() {
   $('settingsModal').classList.remove('hide');
 }
 function closeSettings() { $('settingsModal').classList.add('hide'); }
-
-$('modalCtx').onclick = () => {
-  replyTo = null;
-  $('ctx').classList.add('hide');
-  $('modalCtx').classList.add('hide');
-  $('modalTxt').placeholder = "What's happening?";
-};
 
 const EP_ICO = { pin: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>', link: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', eye: '<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>' };
 function webUrl(w) { w = String(w || '').trim(); if (!w) return ''; if (!/^https?:\/\//i.test(w)) w = 'https://' + w; return /^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(w) ? w : ''; }
@@ -2381,27 +2331,23 @@ $('eName').addEventListener('input', () => { $('eNameCount').textContent = $('eN
 $('eBio').addEventListener('input', () => { $('eBioCount').textContent = $('eBio').value.length; });
 
 function syncSend(modal) {   // text, a photo or a quote is enough to post
-  $(modal ? 'modalSend' : 'send').disabled = !$(modal ? 'modalTxt' : 'txt').value.trim() && !quoteTarget && !(modal ? modalPending : pending);
+  $(modal ? 'modalSend' : 'send').disabled = !$(modal ? 'modalTxt' : 'txt').value.trim() && !(modal && quoteTarget) && !(modal ? modalPending : pending);
 }
 function setAttachment(modal, file) {
   if (modal) modalPending = file; else pending = file;
   const box = $(modal ? 'modalFileName' : 'pName');
-  box.textContent = file ? file.name : '';
+  box.querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src));
+  box.textContent = '';
   if (file) {
+    const im = el('img'); im.src = URL.createObjectURL(file); im.alt = file.name; box.appendChild(im);
     const x = el('button', 'att-x', '✕'); x.type = 'button'; x.title = 'Remove photo'; x.setAttribute('aria-label', 'Remove photo');
     x.onclick = () => setAttachment(modal, null); box.appendChild(x);
   } else $(modal ? 'modalFile' : 'pFile').value = '';
   altInput(modal ? 'modalAlt' : 'pAlt', box, !!file);
   syncSend(modal);
 }
-$('txt').oninput = () => {
-  $('cnt').textContent = cntText($('txt').value.length);
-  syncSend(false);
-};
-$('modalTxt').oninput = () => {
-  $('modalCnt').textContent = cntText($('modalTxt').value.length);
-  syncSend(true);
-};
+$('txt').oninput = () => { drawCount('txt'); syncSend(false); };
+$('modalTxt').oninput = () => { drawCount('modalTxt'); syncSend(true); };
 // unsent home composer text, kept per account
 const draftKey = () => 'drafts_draft:' + me.id;
 function saveDraft() {
@@ -2415,17 +2361,13 @@ function restoreDraft() {
   if (d) { $('txt').value = d; $('txt').dispatchEvent(new Event('input')); }
 }
 $('txt').addEventListener('input', saveDraft);
-$('ctx').onclick = () => {
-  replyTo = null;
-  $('ctx').classList.add('hide');
-  syncSend(false);
-};
 $('pFile').onchange = e => setAttachment(false, e.target.files[0] || null);
 $('modalFile').onchange = e => setAttachment(true, e.target.files[0] || null);
 
 async function doPost(body, file, isModal=false) {
   const btn = isModal ? $('modalSend') : $('send');
-  if (!body.trim() && !file && !quoteTarget) return;
+  const parent = isModal ? replyTo : null, quoted = isModal ? quoteTarget : null;   // only the dialog replies or quotes
+  if (!body.trim() && !file && !quoted) return;
   btn.disabled = true;
   const wasCl = isOfficial(me) && (isModal ? clState.modal : clState.inline);
   if (wasCl && body.trim()) { body = '```changelog\n' + body.trim() + '\n```'; setCl(isModal, false); }
@@ -2435,11 +2377,11 @@ async function doPost(body, file, isModal=false) {
     if (img === null) { btn.disabled = false; return; }
   }
 
-  const qId = quoteTarget ? quoteTarget.id : null;
+  const qId = quoted ? quoted.id : null;
   const insertPayload = {
     user_id: me.id,
     body: body.trim(),
-    parent_id: replyTo ? replyTo.id : null,
+    parent_id: parent ? parent.id : null,
     image_url: img || null
   };
   if (qId) insertPayload.quote_of_id = qId;
@@ -2447,7 +2389,7 @@ async function doPost(body, file, isModal=false) {
 
   const pe = pollEds[isModal ? 'modal' : 'inline'], pd = pe.active ? pe.get() : null;
   if (pd) {
-    const bad = !body.trim() ? 'Add a question for your poll.' : pd.options.length < 2 ? 'A poll needs at least two choices.' : (replyTo || qId) ? 'Polls can’t be added to replies or quotes.' : '';
+    const bad = !body.trim() ? 'Add a question for your poll.' : pd.options.length < 2 ? 'A poll needs at least two choices.' : (parent || qId) ? 'Polls can’t be added to replies or quotes.' : '';
     if (bad) { alert(bad); btn.disabled = false; return; }
   }
   if (await banGuard()) return;
@@ -2459,22 +2401,17 @@ async function doPost(body, file, isModal=false) {
 
   if (res.error) {
     if (wasCl) setCl(isModal, true);
-    alert(res.error.message + (/repost_of_id|quote_of_id/.test(res.error.message) ? '\n\nYour database is missing the repost/quote columns. Run the repost SQL in Supabase, then try again.' : ''));
+    toast(res.error.message, 'err');
     btn.disabled = false;
   } else {
-    if (isModal) closeCompose();
+    if (isModal) { $('modalTxt').value = ''; replyTo = null; quoteTarget = null; closeCompose(); try { localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {} }
     else {
       $('txt').value = '';
-      $('cnt').textContent = cntText(0);
       saveDraft();
       setAttachment(false, null);
     }
-    replyTo = null;
-    quoteTarget = null;
-    updateQuotePreviews();
-    $('ctx').classList.add('hide');
-    $('modalCtx').classList.add('hide');
-    $('modalTxt').placeholder = "What's happening?";
+    drawCount(isModal ? 'modalTxt' : 'txt');
+    toast(parent ? 'Your reply was sent' : 'Your post was sent');
     pe.reset();
     load();
   }
@@ -2530,9 +2467,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     closeCompose();
     closeSettings();
-    closeFollowModal();
-    openMenuPostId = null;
-  }
+    }
 });
 
 
@@ -2540,12 +2475,19 @@ document.addEventListener('keydown', e => {
 function popMenu(anchor, items) {
   document.querySelectorAll('.mn-pop').forEach(n => n.remove());
   const pop = el('div', 'mn-pop');
-  items.forEach(([label, fn, danger]) => { const b = el('button', danger ? 'danger' : null, label); b.type = 'button'; b.onclick = e => { e.stopPropagation(); pop.remove(); fn(); }; pop.appendChild(b); });
+  items.forEach(([label, fn, danger, icon]) => {
+    const b = el('button', danger ? 'danger' : null); b.type = 'button';
+    if (icon) { const i = el('span', 'mn-i'); i.innerHTML = icon; b.appendChild(i); }
+    b.appendChild(el('span', null, label));
+    b.onclick = e => { e.stopPropagation(); close(); fn(); }; pop.appendChild(b);
+  });
+  const close = () => { pop.remove(); document.removeEventListener('click', outside, true); window.removeEventListener('scroll', close); window.removeEventListener('hashchange', close); };
+  const outside = e => { if (!pop.contains(e.target)) { e.stopPropagation(); e.preventDefault(); close(); } };
   document.body.appendChild(pop);
   const r = anchor.getBoundingClientRect();
-  pop.style.top = Math.max(10, Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 10)) + 'px';
+  pop.style.top = Math.max(10, Math.min(r.top, innerHeight - pop.offsetHeight - 10)) + 'px';
   pop.style.left = Math.max(10, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 10)) + 'px';
-  setTimeout(() => document.addEventListener('click', () => pop.remove(), { once: true }), 0);
+  setTimeout(() => { if (!pop.isConnected) return; document.addEventListener('click', outside, true); window.addEventListener('scroll', close); window.addEventListener('hashchange', close); }, 0);
 }
 function mkModal(title, node, buttons) {
   const bd = el('div', 'modal-backdrop'), m = el('div', 'modal'); m.style.width = 'min(440px,94vw)';
@@ -2664,7 +2606,7 @@ async function toggleBookmark(id) {
     const { error } = await sb.from('bookmarks').insert({ user_id: me.id, post_id: id });
     if (error) return toast(error.message, 'err'); bookmarkIds.add(k); toast('Saved to bookmarks');
   }
-  if (view.t === 'bookmarks') render(false);
+  render(false);
 }
 function openBookmarks() {
   if (location.hash === '#/bookmarks') handleRoute(); else location.hash = '#/bookmarks';
@@ -2672,19 +2614,6 @@ function openBookmarks() {
 function copyPostLink(id) {
   const url = location.href.split('#')[0] + '#/post/' + id;
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link copied'), () => toast('Couldn’t copy the link', 'err'));
-}
-
-// trending hashtags (last 7 days)
-function renderTrendingLocal() {
-  const box = $('trendBox'); if (!box) return;
-  const c = {}, cut = Date.now() - 7 * 864e5;
-  posts.forEach(p => { if (new Date(p.created_at) < cut) return; new Set((p.body || '').match(/#\w+/g) || []).forEach(t => { t = t.toLowerCase(); c[t] = (c[t] || 0) + 1; }); });
-  const top = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  box.classList.toggle('hide', !top.length); box.textContent = ''; box.appendChild(el('h3', null, 'Trending'));
-  top.forEach(([t, n]) => {
-    const r = el('div', 'widget-item trend-item'); r.append(el('div', 'trend-tag', t), el('div', 'trend-n', n + (n === 1 ? ' post' : ' posts')));
-    r.onclick = () => { const s = $('searchInput'); s.value = t; s.dispatchEvent(new Event('input')); }; box.appendChild(r);
-  });
 }
 
 // ===== polls, pinned posts, shortcuts =====
@@ -2739,13 +2668,21 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (t.id === 'txt' || t.id === 'modalTxt')) { e.preventDefault(); $(t.id === 'txt' ? 'send' : 'modalSend').click(); return; }
 });
 
-// character counters on the composers
-['txt', 'modalTxt'].forEach(id => {
-  const t = $(id); if (!t) return;
-  const c = el('div', 'char-count'); t.insertAdjacentElement('afterend', c);
-  const u = () => { if (isOfficial(me)) { c.textContent = ''; return; } const n = t.value.length; c.textContent = n >= maxLen(me) - 150 ? String(maxLen(me) - n) : ''; c.classList.toggle('low', maxLen(me) - n <= 20); };
-  t.addEventListener('input', u); setInterval(u, 500);
-});
+// character ring next to the Post button
+function drawCount(id) {
+  const t = $(id), box = $(id === 'txt' ? 'cnt' : 'modalCnt');
+  const max = maxLen(me), n = t.value.length, left = max - n;
+  if (!me || isOfficial(me) || !n) { box.textContent = ''; box.dataset.k = ''; return; }
+  const key = n + '/' + max; if (box.dataset.k === key) return; box.dataset.k = key;
+  const C = 2 * Math.PI * 9;
+  box.className = 'cx-count' + (left <= 0 ? ' over' : left <= 20 ? ' warn' : '');
+  box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="p" cx="12" cy="12" r="9" stroke-dasharray="' + C + '" stroke-dashoffset="' + C * (1 - Math.min(1, n / max)) + '"/></svg><span></span>';
+  box.lastChild.textContent = left <= 20 ? left : '';
+  box.setAttribute('title', left + ' characters left');
+}
+dmEmojiInit($('inlineEmoji'), $('inlineEmojiBtn'), $('txt'));
+dmEmojiInit($('modalEmoji'), $('modalEmojiBtn'), $('modalTxt'));
+$('year').textContent = new Date().getFullYear();
 
 // ===== Admin page: hash routes #/admin, #/admin/<tab>, #/admin/<tab>/<id> =====
 const ADM_TABS = [['overview', 'Overview'], ['members', 'Members'], ['reports', 'Reports'], ['tickets', 'Tickets'], ['activity', 'Activity'], ['site', 'Site']];
@@ -4262,43 +4199,73 @@ const NT_TYPES = {
   follow: [NT_SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>'), 'var(--accent-rgb)', 'followed you']
 };
 function renderNotifs(feed, tabs, topbar) {
-  topbar.innerHTML = '<span id="topbarTitle">Notifications</span>';
-  [['all', 'All'], ['mention', 'Mentions']].forEach(([k, l]) => { const b = el('button', notifTab === k ? 'active' : '', l); b.onclick = () => { notifTab = k; render(); }; tabs.appendChild(b); });
-  const list = buildNotifs().filter(n => notifTab === 'all' || n.k === 'mention');
+  pageHead('Notifications', '', false);
+  addTabs([['all', 'All'], ['verified', 'Verified'], ['mention', 'Mentions']], notifTab, k => { notifTab = k; render(); });
+  const all = buildNotifs();
+  const isNew = n => srvNotifOk ? ntFresh.has(n.id) : n.t > ntView;
+  const list = all.filter(n => notifTab === 'all' || (notifTab === 'mention' ? n.k === 'mention' || n.k === 'reply' : !!verifyBadgeEl(profilesById[n.u]))).slice(0, 100);
+  // posts older than the loaded window are fetched once, then the list is redrawn
+  const missing = [...new Set(list.filter(n => n.p && !posts.some(x => x.id === n.p.id)).map(n => String(n.p.id)))].filter(id => !threadTried.has('nt:' + id));
+  if (missing.length) {
+    missing.forEach(id => threadTried.add('nt:' + id));
+    fetchPostsByIds(missing).then(r => { const fresh = r.data.filter(x => !posts.some(q => q.id === x.id) && !isHiddenUser(x.user_id)); fresh.forEach(x => { extraPosts.set(x.id, x); posts.push(x); }); posts.sort(byNewest); if (fresh.length && view.t === 'notifs') render(false); });
+  }
   feed.textContent = '';
-  if (!list.length) feed.appendChild(el('div', 'empty', notifTab === 'all' ? 'Nothing yet. Likes, replies, reposts, mentions and follows show up here.' : 'No mentions yet.'));
-  list.slice(0, 100).forEach(n => {
-    const u = profilesById[n.u], [icon, tone, txt] = NT_TYPES[n.k], r = el('div', 'nt' + ((srvNotifOk ? ntFresh.has(n.id) : n.t > ntView) ? ' new' : ''));
+  if (!list.length) feed.appendChild(notifTab === 'all' ? emptyBox('Nothing to see here — yet', 'Likes, replies, reposts, mentions and follows show up here.') : emptyBox('Nothing to see here — yet', notifTab === 'verified' ? 'Activity from verified accounts shows up here.' : 'When someone mentions or replies to you, it shows up here.'));
+  const rows = [], groups = new Map();
+  list.forEach(n => {
+    const full = (n.k === 'reply' || n.k === 'mention' || n.k === 'quote') && posts.find(x => x.id === n.p.id);
+    if (full) return rows.push({ full, fresh: isNew(n) });
+    const key = n.k + ':' + (n.p ? n.p.id : '');
+    let g = groups.get(key);
+    if (!g) { g = { n, users: [], fresh: false }; groups.set(key, g); rows.push(g); }
+    if (!g.users.includes(n.u)) g.users.push(n.u);
+    g.fresh = g.fresh || isNew(n);
+  });
+  rows.forEach(g => {
+    if (g.full) { const node = postEl(g.full, { showReplyContext: true }); if (g.fresh) node.classList.add('new'); feed.appendChild(node); return; }
+    const n = g.n, u = profilesById[g.users[0]], [icon, tone, txt] = NT_TYPES[n.k];
+    const r = el('div', 'nt nt-' + n.k + (g.fresh ? ' new' : '')); r.tabIndex = 0;
     const ic = el('div', 'nt-ic'); ic.style.setProperty('--t', tone); ic.innerHTML = icon;
-    const b = el('div', 'nt-b'), who = el('div', 'nt-who'), av = avatar(u); av.onclick = null; who.appendChild(av); b.appendChild(who);
-    const tx = el('div', 'nt-txt'); tx.append(el('b', null, u.display_name), document.createTextNode(' ' + txt)); if (n.t) tx.appendChild(el('span', 'nt-time', ' · ' + ago(n.t))); b.appendChild(tx);
-    if (n.p && n.p.body) b.appendChild(el('div', 'nt-snip', n.p.body.slice(0, 120)));
-    r.append(ic, b); r.onclick = () => (n.k === 'follow' ? openProfile(u.handle) : openPostDetail(n.p.id)); feed.appendChild(r);
+    const b = el('div', 'nt-b'), who = el('div', 'nt-who');
+    g.users.slice(0, 8).forEach(id => who.appendChild(avatar(profilesById[id])));
+    b.appendChild(who);
+    const tx = el('div', 'nt-txt'); tx.appendChild(el('b', null, u.display_name));
+    const rest = g.users.length - 1;
+    tx.appendChild(document.createTextNode((rest ? ' and ' + rest + ' other' + (rest > 1 ? 's' : '') : '') + ' ' + txt));
+    if (n.t) tx.appendChild(el('span', 'nt-time', ' · ' + ago(n.t)));
+    b.appendChild(tx);
+    const post = n.p && posts.find(x => x.id === n.p.id);
+    if (post && (post.body || post.image_url)) b.appendChild(el('div', 'nt-snip', post.body || 'Photo'));
+    r.append(ic, b);
+    r.onclick = () => { if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) location.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
+    feed.appendChild(r);
   });
   ntMark(); if (srvNotifOk && srvNotifs.some(r => !r.read_at)) sb.rpc('mark_notifications_read').then(() => loadNotifs()); updateNotifBadge();
 }
 const visibleUser = u => !isCurrentlyBanned(u) && !u.under_review && !(u.is_hidden && !me.is_admin && u.id !== me.id) && !isHiddenUser(u.id);
 function followBtn(u) {
-  const isF = follows.some(x => x.follower === me.id && x.followee === u.id), b = el('button', isF ? 'btn-outline' : 'btn-follow', isF ? 'Following' : 'Follow');
-  b.onclick = e => { e.stopPropagation(); b.disabled = true; toggleFollow(u.id); };
+  const isF = amFollowing(u.id), b = el('button', isF ? 'btn-outline following' : 'btn-follow'); b.type = 'button';
+  if (isF) b.append(el('span', 'f-on', 'Following'), el('span', 'f-off', 'Unfollow')); else b.textContent = 'Follow';
+  b.onclick = async e => { e.stopPropagation(); b.disabled = true; await toggleFollow(u.id); };
   return b;
 }
-function personRow(u) {
-  const r = el('div', 'pp'), t = el('div', 'pp-t'), nm = el('b'); nm.appendChild(document.createTextNode(u.display_name));
-  const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb); t.append(nm, el('small', null, '@' + u.handle)); r.append(avatar(u), t);
-  if (u.id !== me.id) r.appendChild(followBtn(u)); r.onclick = () => openProfile(u.handle); return r;
-}
-function peopleResults(feed) {
-  const q = searchQuery.replace(/^@/, ''); if (!q) return;
-  const m = Object.values(profilesById).filter(u => visibleUser(u) && (u.handle + ' ' + u.display_name).toLowerCase().includes(q)).slice(0, 4);
-  if (!m.length) return;
-  feed.appendChild(el('div', 'pp-h', 'People')); m.forEach(u => feed.appendChild(personRow(u))); feed.appendChild(el('div', 'pp-h', 'Posts'));
+function personRow(u, withBio) {
+  const r = el('div', 'pp'), t = el('div', 'pp-t'), top = el('div', 'pp-top'), names = el('div', 'pp-n'), nm = el('b');
+  nm.appendChild(el('span', null, u.display_name));
+  const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
+  names.append(nm, el('small', null, '@' + u.handle)); top.appendChild(names);
+  if (u.id !== me.id) top.appendChild(followBtn(u));
+  t.appendChild(top);
+  if (withBio && u.bio) { const bio = el('div', 'pp-bio'); rich(bio, u.bio, 'bio-link'); t.appendChild(bio); }
+  r.append(avatar(u), t); r.onclick = () => openProfile(u.handle); return r;
 }
 function renderWhoToFollow() {
   const box = $('whoBox'); if (!box || !me) return;
-  const fol = new Set(follows.filter(x => x.follower === me.id).map(x => x.followee)), cnt = id => follows.filter(x => x.followee === id).length;
-  const c = Object.values(profilesById).filter(u => u.id !== me.id && !fol.has(u.id) && visibleUser(u)).sort((a, b) => cnt(b.id) - cnt(a.id)).slice(0, 3);
+  $('plusPromo').classList.toggle('hide', !!me.is_plus);
+  const c = suggestedPeople(3);
   box.classList.toggle('hide', !c.length); box.textContent = ''; box.appendChild(el('h3', null, 'Who to follow')); c.forEach(u => box.appendChild(personRow(u)));
+  const more = el('button', 'widget-more', 'Show more'); more.onclick = openExplore; box.appendChild(more);
 }
 document.addEventListener('keydown', e => {   // "/" focuses search, "n" starts a new post
   if (!me || e.metaKey || e.ctrlKey || e.altKey || $('appView').classList.contains('hide') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector('dialog[open], .modal-backdrop:not(.hide)')) return;
@@ -4341,7 +4308,7 @@ async function loadBlocks() {
 }
 async function setBlock(id, kind) {
   const u = profilesById[id], h = u ? '@' + u.handle : 'this user';
-  if (kind === 'block' && !confirm('Block ' + h + '? You won’t see each other’s posts.')) return;
+  if (kind === 'block' && !await confirmX('Block ' + h + '?', 'You won’t see each other’s posts, and you’ll stop following them.', 'Block', true)) return;
   const { error } = await sb.from('user_blocks').upsert({ user_id: me.id, target_id: id, kind }, { onConflict: 'user_id,target_id' });
   if (error) return toast(error.message, 'err');
   if (kind === 'block') await sb.from('follows').delete().match({ follower: me.id, followee: id });
@@ -4465,13 +4432,12 @@ async function openInstall() {
 // ===== official account: no post limit + changelog posts =====
 const isOfficial = u => !!u && (u.handle || '').toLowerCase() === 'drafts';
 const maxLen = u => u && u.is_plus ? 1000 : 500;
-const cntText = n => isOfficial(me) ? String(n) : n + '/' + maxLen(me);
 const clState = { inline: false, modal: false };
 function setCl(modal, on) {
   clState[modal ? 'modal' : 'inline'] = on;
   const t = $(modal ? 'modalTxt' : 'txt'), b = $(modal ? 'clBtnM' : 'clBtn');
   t.classList.toggle('cl-mode', on); b.classList.toggle('on', on);
-  t.placeholder = on ? '+ added\n- removed\n* changed' : "What's happening?";
+  t.placeholder = on ? '+ added\n- removed\n* changed' : 'What’s happening?';
 }
 function toggleCl(modal) { setCl(modal, !clState[modal ? 'modal' : 'inline']); (modal ? $('modalTxt') : $('txt')).focus(); }
 function applyOfficial() {
@@ -4479,7 +4445,7 @@ function applyOfficial() {
   ['clBtn', 'clBtnM'].forEach(id => $(id).classList.toggle('hide', !off));
   ['txt', 'modalTxt'].forEach(id => { if (off) $(id).removeAttribute('maxlength'); else $(id).setAttribute('maxlength', maxLen(me)); });
   if (!off) { setCl(false, false); setCl(true, false); }
-  $('cnt').textContent = cntText($('txt').value.length); $('modalCnt').textContent = cntText($('modalTxt').value.length);
+  drawCount('txt'); drawCount('modalTxt');
 }
 /* ----- link previews (server side: Edge Function "link-preview") ----- */
 var LP = { cache: new Map(), io: null };
@@ -4543,9 +4509,6 @@ function renderBody(box, text, authorId) {
 var $=function(i){return document.getElementById(i)};
 // lazy-load all images
 new MutationObserver(function(m){m.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType!==1)return;(n.tagName==='IMG'?[n]:n.querySelectorAll('img')).forEach(function(i){if(!i.loading)i.loading='lazy';i.decoding='async'})})})}).observe(document.body,{childList:true,subtree:true});
-// back-to-top button
-var b=document.createElement('button');b.id='bt';b.textContent='\u2191 Top';b.onclick=function(){scrollTo({top:0,behavior:'smooth'})};document.body.appendChild(b);
-addEventListener('scroll',function(){b.style.display=scrollY>900?'block':'none'},{passive:true});
 // keyboard shortcuts: n = compose, j/k = next/prev post, / = search, l = like
 var cur=-1;
 addEventListener('keydown',function(e){
@@ -4568,17 +4531,13 @@ var e=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){retu
 function save(cb){var d=function(){cb&&cb()};if(typeof me==='undefined'||!me)return d();sb.auth.getSession().then(function(r){var s=r.data&&r.data.session;if(s&&s.user.id===me.id){var a=L();a[me.id]={p:me,t:{access_token:s.access_token,refresh_token:s.refresh_token}};W(a)}d()},d)}
 sb.auth.onAuthStateChange(function(ev,s){if(!s)return;var a=L(),x=a[s.user.id];if(x){x.t={access_token:s.access_token,refresh_token:s.refresh_token};W(a)}setTimeout(function(){save()},1200)});
 var pill=document.getElementById('mePill');pill&&new MutationObserver(function(){save()}).observe(pill,{childList:true});
-window.__more=function(a){show(a,[{h:'Settings',on:function(){openSettings()}}])};
+window.__more=function(a){popMenu(a,[['Settings and privacy',openSettings,false,X_ICO.gear],['Display',function(){openSettings();setSettingsTab('appearance')},false,X_ICO.palette],['Muted and blocked',openBlocked,false,X_ICO.block],['Install app',openInstall,false,X_ICO.install]])};
 window.__acm=function(a){var all=L(),rows=[];
  Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<span>'+e(x.p.display_name)+(cur?' \u2713':'')+'</span><small>@'+e(x.p.handle)+'</small>',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
  rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});location.hash='';location.reload()})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
  show(a,rows)};
 })();
 ;
-(function(){var go=function(){['.main','#adminPage'].forEach(function(q){var n=document.querySelector(q);if(!n)return;n.classList.remove('pg');void n.offsetWidth;n.classList.add('pg')})};
-addEventListener('hashchange',go)})();
-
-
 // ===== v16 additions: edit post, alt text, muted words, server notifications, trending, data export =====
 function altInput(id, afterEl, hasFile) {
   let i = $(id);
@@ -4664,13 +4623,11 @@ async function loadTrending() {
   renderTrending();
 }
 function renderTrending() {
-  if (trendRows === null) return renderTrendingLocal();
-  const box = $('trendBox'); if (!box) return;
-  box.classList.toggle('hide', !trendRows.length); box.textContent = ''; box.appendChild(el('h3', null, 'Trending'));
-  trendRows.forEach(({ tag, n }) => {
-    const r = el('div', 'widget-item trend-item'); r.append(el('div', 'trend-tag', tag), el('div', 'trend-n', n + (n === 1 ? ' post' : ' posts')));
-    r.onclick = () => { const s = $('searchInput'); s.value = tag; s.dispatchEvent(new Event('input')); }; box.appendChild(r);
-  });
+  const box = $('trendBox'); if (!box || !me) return;
+  const rows = trendRowsNow();
+  box.classList.toggle('hide', !rows.length); box.textContent = ''; box.appendChild(el('h3', null, 'What’s happening'));
+  rows.forEach((t, i) => box.appendChild(trendItem(t, i)));
+  if (view.t === 'explore') render(false);
 }
 
 async function exportMyData() {
