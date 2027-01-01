@@ -142,7 +142,7 @@ button,input,textarea,select{
     outline: none;
     background: none;
   }
-button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+button{ cursor: pointer; transition: all 0.18s var(--m-out); }
 .ico{
     width: 18px;
     height: 18px;
@@ -281,7 +281,7 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
     box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.16);
     cursor: pointer;
     overflow: hidden;
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition: transform 0.18s var(--m-out), box-shadow 0.18s var(--m-out);
   }
 .logo:hover{
     transform: translateY(-1px);
@@ -330,7 +330,7 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
     border-radius: 16px;
     border: 1px solid transparent;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: all 0.18s var(--m-out);
   }
 .user-pill:hover{ background: var(--hover); border-color: var(--border); }
 .main{
@@ -405,18 +405,9 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
   }
 #feed{ animation: fadeSlide 0.25s ease; }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }}
-@keyframes fadeSlide{
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-@keyframes fadeIn{
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-@keyframes scaleIn{
-    from { opacity: 0; transform: scale(0.95) translateY(6px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
-  }
+@keyframes fadeSlide{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes scaleIn{from{opacity:0;transform:translateY(-4px) scale(.96)}to{opacity:1;transform:none}}
 .composer{
     display: flex;
     gap: 12px;
@@ -575,7 +566,7 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
     padding: 12px 18px;
     border-bottom: 1px solid var(--border);
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background 0.15s var(--m-out);
   }
 .follow-row:last-child{ border-bottom: none; }
 .follow-row:hover{ background: var(--hover); }
@@ -634,7 +625,7 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
     gap: 12px;
     padding: 14px 18px;
     border-bottom: 1px solid var(--border);
-    transition: background 0.15s ease;
+    transition: background 0.15s var(--m-out);
     cursor: pointer;
     position: relative;
   }
@@ -728,7 +719,7 @@ button{ cursor: pointer; transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
     padding: 12px;
     background: var(--card);
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s var(--m-out), border-color 0.15s var(--m-out);
   }
 .quote-card:hover{
     background: var(--hover);
@@ -1306,28 +1297,28 @@ dialog::backdrop{
 .rp-opt.on{ border-color: var(--accent); background: rgba(var(--accent-rgb), .12); }
 .rp-note{ width: 100%; min-height: 70px; margin-top: 6px; padding: 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); resize: vertical; }
 :root{ --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); --c-ban: #ef4444; --c-warn: #fbbf24; --c-ok: #22c55e; }
-@keyframes riseIn{ from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
-@keyframes paneIn{ from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes popIn{ 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes pulseRing{ 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.7); opacity: 0; } }
-@keyframes bump{ 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes riseIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes paneIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+@keyframes pulseRing{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.6);opacity:0}}
+@keyframes bump{0%,100%{transform:scale(1)}45%{transform:scale(1.22)}}
 @keyframes spin{ to { transform: rotate(360deg); } }
-button{ transition: background-color .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .25s var(--ease), transform .25s var(--ease), opacity .2s, filter .2s; }
+button{ transition: background-color .2s var(--var(--m-out)), color .2s var(--var(--m-out)), border-color .2s var(--var(--m-out)), box-shadow .25s var(--var(--m-out)), transform .25s var(--var(--m-out)), opacity .2s, filter .2s; }
 button:active:not(:disabled){ transform: scale(.97); }
 .nav button:hover{ transform: translateX(3px); }
 .nav button:active{ transform: scale(.97); }
 .modal,.edit-modal{ animation: riseIn .35s var(--ease) both; }
 .modal-backdrop{ animation: fadeIn .25s var(--ease) both; }
-.modal-backdrop.out{ opacity: 0; transition: opacity .2s ease; pointer-events: none; }
-.modal-backdrop.out .modal{ transform: translateY(8px) scale(.98); transition: transform .2s ease; }
+.modal-backdrop.out{ opacity: 0; transition: opacity .2s var(--m-out); pointer-events: none; }
+.modal-backdrop.out .modal{ transform: translateY(8px) scale(.98); transition: transform .2s var(--m-out); }
 #feed{ animation: fadeSlide .4s var(--ease); }
-.actions button{ transition: background-color .2s var(--ease), color .2s var(--ease), transform .3s var(--spring); }
+.actions button{ transition: background-color .2s var(--var(--m-out)), color .2s var(--var(--m-out)), transform .3s var(--spring); }
 .actions button:active{ transform: scale(.88); }
 .swatch-btn{ transition: transform .3s var(--spring), border-color .2s; }
-dialog{ opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .28s var(--ease), transform .35s var(--ease), overlay .35s allow-discrete, display .35s allow-discrete; }
+dialog{ opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .28s var(--var(--m-out)), transform .35s var(--var(--m-out)), overlay .35s allow-discrete, display .35s allow-discrete; }
 dialog[open]{ opacity: 1; transform: none; }
 @starting-style{ dialog[open] { opacity: 0; transform: translateY(14px) scale(.97); } }
-dialog::backdrop{ animation: none; background: rgba(0, 0, 0, 0); transition: background .35s var(--ease), backdrop-filter .35s var(--ease), overlay .35s allow-discrete, display .35s allow-discrete; }
+dialog::backdrop{ animation: none; background: rgba(0, 0, 0, 0); transition: background .35s var(--var(--m-out)), backdrop-filter .35s var(--var(--m-out)), overlay .35s allow-discrete, display .35s allow-discrete; }
 dialog[open]::backdrop{ background: rgba(0, 0, 0, .72); }
 @starting-style{ dialog[open]::backdrop { background: rgba(0, 0, 0, 0); } }
 .edit-modal{ width: min(480px, 100%); }
@@ -1345,7 +1336,7 @@ dialog[open]::backdrop{ background: rgba(0, 0, 0, .72); }
 .toast{ display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 999px; background: var(--bg-elevated); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border-strong); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); font-weight: 600; font-size: 14px; animation: riseIn .4s var(--spring) both; }
 .toast i{ width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; color: #111; background: var(--c-ok); flex: none; }
 .toast.err i{ background: var(--c-ban); color: #fff; }
-.toast.out{ opacity: 0; transform: translateY(8px); transition: all .3s var(--ease); }
+.toast.out{ opacity: 0; transform: translateY(8px); transition: all .3s var(--var(--m-out)); }
 .uname-row{ position: relative; margin-top: 4px; }
 .uname-row span{ position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; font-size: 17px; }
 .uname-row input{ width: 100%; height: 54px; padding: 0 16px 0 36px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--border-strong); font-size: 17px; font-weight: 600; transition: border-color .2s, box-shadow .2s; }
@@ -1354,11 +1345,11 @@ dialog[open]::backdrop{ background: rgba(0, 0, 0, .72); }
 .uname-hint.bad{ color: #f87171; }
 .uname-hint.good{ color: var(--c-ok); }
 .settings-row small{ color: var(--muted); font-weight: 500; margin-left: 6px; }
-.mod-screen{ --mc: #ef4444; --mc-rgb: 239, 68, 68; position: fixed; inset: 0; z-index: 500; overflow-y: auto; display: grid; place-items: center; padding: 24px; background: var(--bg); animation: fadeIn .5s var(--ease) both; transition: opacity .35s var(--ease); }
+.mod-screen{ --mc: #ef4444; --mc-rgb: 239, 68, 68; position: fixed; inset: 0; z-index: 500; overflow-y: auto; display: grid; place-items: center; padding: 24px; background: var(--bg); animation: fadeIn .5s var(--ease) both; transition: opacity .35s var(--var(--m-out)); }
 .mod-screen[data-kind="warning"]{ --mc: #fbbf24; --mc-rgb: 251, 191, 36; }
 .mod-screen[data-kind="unban"]{ --mc: #22c55e; --mc-rgb: 34, 197, 94; }
 .mod-screen.leaving{ opacity: 0; }
-.mod-bg{ position: fixed; inset: 0; pointer-events: none; background: radial-gradient(60% 55% at 50% -5%, rgba(var(--mc-rgb), .24), transparent 70%), radial-gradient(45% 40% at 90% 100%, rgba(var(--mc-rgb), .12), transparent 70%), radial-gradient(40% 35% at 5% 95%, rgba(var(--mc-rgb), .08), transparent 70%); transition: background .6s var(--ease); }
+.mod-bg{ position: fixed; inset: 0; pointer-events: none; background: radial-gradient(60% 55% at 50% -5%, rgba(var(--mc-rgb), .24), transparent 70%), radial-gradient(45% 40% at 90% 100%, rgba(var(--mc-rgb), .12), transparent 70%), radial-gradient(40% 35% at 5% 95%, rgba(var(--mc-rgb), .08), transparent 70%); transition: background .6s var(--var(--m-out)); }
 .mod-card{ position: relative; width: min(540px, 100%); padding: 42px 34px 28px; text-align: center; border-radius: 32px; background: linear-gradient(180deg, rgba(var(--mc-rgb), .09), transparent 45%), var(--card); border: 1px solid rgba(var(--mc-rgb), .3); box-shadow: 0 40px 100px rgba(0, 0, 0, .6), 0 0 90px rgba(var(--mc-rgb), .12); animation: riseIn .7s var(--ease) both; }
 .mod-card.fresh{ animation: riseIn .7s var(--ease) both; }
 .mod-icon{ position: relative; width: 88px; height: 88px; margin: 0 auto 22px; border-radius: 50%; display: grid; place-items: center; color: var(--mc); background: rgba(var(--mc-rgb), .13); border: 1px solid rgba(var(--mc-rgb), .4); box-shadow: 0 0 40px rgba(var(--mc-rgb), .3); animation: popIn .7s var(--spring) .1s both; }
@@ -1379,12 +1370,12 @@ dialog[open]::backdrop{ background: rgba(0, 0, 0, .72); }
 .mod-cd b{ display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .mod-cd span{ font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .mod-until{ font-size: 13px; color: var(--muted); }
-.mod-ack{ position: relative; display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--border-strong); text-align: left; cursor: pointer; user-select: none; font-size: 15px; font-weight: 600; line-height: 1.4; transition: border-color .25s var(--ease), background-color .25s var(--ease), transform .25s var(--ease); }
+.mod-ack{ position: relative; display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--border-strong); text-align: left; cursor: pointer; user-select: none; font-size: 15px; font-weight: 600; line-height: 1.4; transition: border-color .25s var(--var(--m-out)), background-color .25s var(--var(--m-out)), transform .25s var(--var(--m-out)); }
 .mod-ack:hover{ border-color: rgba(var(--mc-rgb), .55); }
 .mod-ack:active{ transform: scale(.99); }
 .mod-ack input{ position: absolute; opacity: 0; pointer-events: none; }
-.mod-box{ flex: none; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--border-strong); display: grid; place-items: center; transition: background-color .25s var(--ease), border-color .25s var(--ease), box-shadow .3s var(--ease), transform .35s var(--spring); }
-.mod-box svg{ width: 18px; height: 18px; fill: none; stroke: #111; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .4s var(--ease) .06s; }
+.mod-box{ flex: none; width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--border-strong); display: grid; place-items: center; transition: background-color .25s var(--var(--m-out)), border-color .25s var(--var(--m-out)), box-shadow .3s var(--var(--m-out)), transform .35s var(--spring); }
+.mod-box svg{ width: 18px; height: 18px; fill: none; stroke: #111; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .4s var(--var(--m-out)) .06s; }
 .mod-ack input:checked + .mod-box{ background: var(--mc); border-color: var(--mc); box-shadow: 0 0 0 6px rgba(var(--mc-rgb), .18); transform: scale(1.06); }
 .mod-ack input:checked + .mod-box svg{ stroke-dashoffset: 0; }
 .mod-ack input:focus-visible + .mod-box{ outline: 2px solid var(--mc); outline-offset: 3px; }
@@ -1634,7 +1625,7 @@ body.on-admin .layout{ grid-template-columns: 275px minmax(0, 1fr); }
 @keyframes skim{ to { background-position: -200% 0; } }
 button:focus-visible,a:focus-visible,.post:focus-visible,.sugg-row:focus-visible,[tabindex="0"]:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
 .post:focus-visible{ outline-offset: -2px; }
-.nt{ position: relative; display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background-color .2s var(--ease); }
+.nt{ position: relative; display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background-color .2s var(--var(--m-out)); }
 .nt:hover{ background: var(--hover); }
 .nt.new{ background: rgba(var(--accent-rgb), .07); }
 .nt.new::before{ content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .6); }
@@ -1659,8 +1650,8 @@ button:focus-visible,a:focus-visible,.post:focus-visible,.sugg-row:focus-visible
 .right{ overflow-y: auto; scrollbar-width: none; }
 .right::-webkit-scrollbar{ display: none; }
 html{ scroll-behavior: smooth; }
-@keyframes heartPop{ 0% { transform: scale(1); } 35% { transform: scale(1.5); } 70% { transform: scale(.9); } 100% { transform: scale(1); } }
-@keyframes popMenu{ from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes heartPop{0%{transform:scale(1)}20%{transform:scale(.75)}55%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes popMenu{from{opacity:0;transform:translateY(-8px) scale(.94)}to{opacity:1;transform:none}}
 .pop{ animation: heartPop .45s var(--spring); }
 #feed.stagger > *{ animation: riseIn .5s var(--ease) both; }
 #feed.stagger > :nth-child(2){ animation-delay: .04s; }
@@ -1673,13 +1664,13 @@ html{ scroll-behavior: smooth; }
 .nav button svg,.post button svg{ transition: transform .3s var(--spring); }
 .nav button:hover svg{ transform: scale(1.12) rotate(-4deg); }
 .post button:hover svg{ transform: scale(1.18); }
-.post .avatar{ transition: transform .3s var(--spring), box-shadow .3s var(--ease); }
+.post .avatar{ transition: transform .3s var(--spring), box-shadow .3s var(--var(--m-out)); }
 .post .avatar:hover{ transform: scale(1.07); }
-.post-img{ animation: fadeIn .5s var(--ease) both; transition: transform .35s var(--ease), filter .3s; }
+.post-img{ animation: fadeIn .5s var(--ease) both; transition: transform .35s var(--var(--m-out)), filter .3s; }
 .post-img:hover{ transform: scale(1.012); }
 .btn-follow,.btn-outline{ transition: transform .25s var(--spring), background-color .2s, border-color .2s, box-shadow .25s; }
 .btn-follow:hover:not(:disabled){ transform: translateY(-1px); box-shadow: 0 6px 18px rgba(var(--accent-rgb), .3); }
-.widget{ transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.widget{ transition: border-color .3s var(--var(--m-out)), box-shadow .3s var(--var(--m-out)); }
 .widget:hover{ border-color: var(--border-strong); box-shadow: 0 8px 28px rgba(var(--accent-rgb), .06); }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{ animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }}
 .st-modal{width:min(500px,94vw)}
@@ -1728,7 +1719,7 @@ html[data-compact] .post{padding-top:6px;padding-bottom:6px}
 .poll-opt{padding:10px 14px;border:1px solid rgba(var(--accent-rgb),.55);border-radius:999px;color:var(--accent);font-weight:700;font-size:14.5px;text-align:center;transition:background .2s}
 .poll-opt:hover{background:rgba(var(--accent-rgb),.12)}
 .poll-res{position:relative;display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;overflow:hidden;background:var(--input-bg);font-size:14.5px}
-.poll-res i{position:absolute;inset:0 auto 0 0;background:rgba(var(--accent-rgb),.22);transition:width .6s var(--ease)}
+.poll-res i{position:absolute;inset:0 auto 0 0;background:rgba(var(--accent-rgb),.22);transition:width .6s var(--var(--m-out))}
 .poll-res.me i{background:rgba(var(--accent-rgb),.42)}
 .poll-res>*{position:relative}
 .poll-l{font-weight:600;overflow:hidden;text-overflow:ellipsis}
@@ -2229,10 +2220,10 @@ body.on-dm:not(.on-admin) .main{
 .acm .r .avatar{width:40px;height:40px;flex:none}
 .acm .r>div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .acm hr{border:0;border-top:1px solid var(--border);margin:6px 0}
-@keyframes acmIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
-@keyframes acmOut{to{opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes acmIn{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes acmOut{to{opacity:0;transform:translateY(6px) scale(.97)}}
 @keyframes bdIn{from{opacity:0}to{opacity:1}}
-@keyframes mdIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes mdIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
 .acm{transform-origin:bottom left;animation:acmIn .16s cubic-bezier(.2,.9,.3,1.1)}
 .acm.out{animation:acmOut .12s ease-in forwards;pointer-events:none}
 #settingsModal:not(.hide){animation:bdIn .15s ease-out}
@@ -2264,13 +2255,13 @@ body.on-dm:not(.on-admin) .main{
 #feed .post.line-below:not(.thread-group .post):not(.detail-focus) .post-av-col::after{bottom:-10px}
 .thread-group .post.line-below .post-av-col{position:relative}
 .thread-group .post.line-below .post-av-col::after{content:'';position:absolute;left:calc(50% - 1px);width:2px;top:46px;bottom:-12px;background:var(--border-strong);border-radius:2px}
-@keyframes pgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media(min-width:1281px){body .layout{transition:grid-template-columns .55s cubic-bezier(.22,1,.36,1),max-width .55s cubic-bezier(.22,1,.36,1)}
+@keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(min-width:1281px){body .layout{transition:grid-template-columns .55s var(--m-out),max-width .55s var(--m-out)}
 body.on-dm:not(.on-admin) .layout{grid-template-columns:275px minmax(0,1105px) 0px!important;max-width:1380px!important}
 body.on-admin .layout{grid-template-columns:88px minmax(0,1280px) 0px!important;max-width:1368px!important}
 body.on-dm:has(.dm-split.has-chat):not(.on-admin) .layout{grid-template-columns:88px minmax(0,1472px) 0px!important;max-width:1560px!important}
-.nav span,.post-btn span,.user-pill .meta{display:inline-block!important;max-width:200px;white-space:nowrap;overflow:hidden;transition:max-width .4s cubic-bezier(.22,1,.36,1),opacity .25s,margin .4s}
-.nav button,.post-btn,.user-pill{transition:padding .4s cubic-bezier(.22,1,.36,1),width .4s cubic-bezier(.22,1,.36,1),height .4s cubic-bezier(.22,1,.36,1),gap .4s,background .15s}
+.nav span,.post-btn span,.user-pill .meta{display:inline-block!important;max-width:200px;white-space:nowrap;overflow:hidden;transition:max-width .4s var(--m-out),opacity .25s,margin .4s}
+.nav button,.post-btn,.user-pill{transition:padding .4s var(--m-out),width .4s var(--m-out),height .4s var(--m-out),gap .4s,background .15s}
 body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .nav{align-items:center}
 body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .nav button{justify-content:center;padding:13px;gap:0}
 body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .nav span,body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .post-btn span,body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill .meta{max-width:0;opacity:0;margin:0}
@@ -2296,7 +2287,7 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 #adminPage .num, #adminPage .ad-id, #adminPage .ad-count, #adminPage .ad-pill{ font-variant-numeric: tabular-nums; }
 
 /* ---------- shell ---------- */
-#adminPage .adx{ display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .28s var(--ease); }
+#adminPage .adx{ display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .28s var(--var(--m-out)); }
 #adminPage .adx.rail{ grid-template-columns: 56px minmax(0, 1fr); }
 #adminPage .adx-side{ position: sticky; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; padding: 14px 10px 10px; border-right: 1px solid var(--a-line); background: var(--bg); overflow: hidden auto; }
 #adminPage .adx-brand{ display: flex; align-items: center; gap: 10px; padding: 2px 6px 16px; min-height: 42px; }
@@ -2325,7 +2316,7 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 #adminPage .adx-me-t small{ display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #adminPage .adx-rail-btn{ display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 12.5px; font-weight: 500; transition: background-color .15s, color .15s; }
 #adminPage .adx-rail-btn:hover{ background: var(--a-cell); color: var(--text); }
-#adminPage .adx-rail-btn svg{ width: 15px; height: 15px; flex: none; transition: transform .28s var(--ease); }
+#adminPage .adx-rail-btn svg{ width: 15px; height: 15px; flex: none; transition: transform .28s var(--var(--m-out)); }
 #adminPage .adx.rail .adx-rail-btn svg{ transform: rotate(180deg); }
 #adminPage .adx.rail .adx-brand-t, #adminPage .adx.rail .adx-lbl, #adminPage .adx.rail .adx-me-t, #adminPage .adx.rail .adx-rail-btn span, #adminPage .adx.rail .adx-grp{ display: none; }
 #adminPage .adx.rail .adx-brand{ padding-left: 3px; }
@@ -2351,8 +2342,8 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 #adminPage .adx-title h1{ font-size: 20px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
 #adminPage .adx-title p{ margin-top: 3px; color: var(--muted); font-size: 13px; }
 #adminPage .ad-body{ max-width: 1228px; padding: 18px 28px 80px; animation: adIn .3s var(--ease) both; }
-@keyframes adIn{ from{ opacity: 0; transform: translateY(6px); } to{ opacity: 1; transform: none; } }
-@keyframes adRow{ from{ opacity: 0; transform: translateY(5px); } to{ opacity: 1; transform: none; } }
+@keyframes adIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes adRow{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* ---------- surfaces ---------- */
 #adminPage .ad-panel, #adminPage .ad-sec, #adminPage .adx-tblwrap, #adminPage .adx-list, #adminPage .ad-hero, #adminPage .ad-card{
@@ -2414,12 +2405,12 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 #adminPage .ad-log:hover .ad-log-tog, #adminPage .ad-log:focus-within .ad-log-tog, #adminPage .ad-log.is-open .ad-log-tog{ opacity: 1; }
 @media (hover: none){ #adminPage .ad-log-tog{ opacity: 1; } }
 #adminPage .ad-log-tog:hover{ background: var(--a-cell2); color: var(--text); }
-#adminPage .ad-log-chev{ font-size: 9px; transition: transform .18s var(--ease); }
+#adminPage .ad-log-chev{ font-size: 9px; transition: transform .18s var(--var(--m-out)); }
 #adminPage .ad-log.is-open .ad-log-chev{ transform: rotate(90deg); }
 #adminPage .ad-log:focus-visible{ outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; }
 #adminPage .ad-log-panel{ margin: 0 14px 12px 34px; padding: 10px 12px; border: 1px solid var(--a-line); border-radius: 6px; background: var(--a-cell); font-size: 12.5px; cursor: default; animation: adOpen .2s var(--ease) both; }
 #adminPage .ad-log-panel[hidden]{ display: none; }
-@keyframes adOpen{ from{ opacity: 0; transform: translateY(-4px); } to{ opacity: 1; transform: none; } }
+@keyframes adOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 #adminPage .ad-log-grid{ display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; align-items: baseline; }
 #adminPage .ad-log-k{ color: var(--muted); font-size: 12px; }
 #adminPage .ad-log-v{ font: 12px/1.45 var(--a-mono); white-space: pre-wrap; word-break: break-word; }
@@ -2586,7 +2577,7 @@ body:is(.on-admin,.on-dm:has(.dm-split.has-chat)) .user-pill{justify-content:cen
 #adminPage .adx-who-n{ display: flex; align-items: center; gap: 4px; font-weight: 500; }
 #adminPage .adx-who-n span{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #adminPage .mb-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-#adminPage .mb-card{ display: flex; flex-direction: column; align-items: flex-start; padding: 0 0 14px; border: 1px solid var(--a-line); border-radius: 8px; background: var(--bg); text-align: left; overflow: hidden; transition: border-color .15s, transform .2s var(--ease), background-color .15s; }
+#adminPage .mb-card{ display: flex; flex-direction: column; align-items: flex-start; padding: 0 0 14px; border: 1px solid var(--a-line); border-radius: 8px; background: var(--bg); text-align: left; overflow: hidden; transition: border-color .15s, transform .2s var(--var(--m-out)), background-color .15s; }
 #adminPage .mb-card:hover{ border-color: var(--a-line2); background: var(--a-cell); transform: translateY(-1px); }
 #adminPage .mb-card-b{ height: 44px; width: 100%; background-size: cover; background-position: center; }
 #adminPage .mb-card .avatar{ width: 44px; height: 44px; margin: -22px 0 0 14px; border: 3px solid var(--bg); flex: none; }
@@ -2899,16 +2890,16 @@ html:not([data-theme]) body::before{content:"";position:fixed;top:0;left:0;right
 .signin-go:disabled{opacity:.6;cursor:wait}
 .signin-form.slide{animation:stepIn .35s ease both}
 .signin-form.slide-back{animation:stepBack .35s ease both}
-@keyframes stepIn{from{opacity:0;transform:translateX(28px)}}
-@keyframes stepBack{from{opacity:0;transform:translateX(-28px)}}
+@keyframes stepIn{from{opacity:0;transform:translateX(24px)}}
+@keyframes stepBack{from{opacity:0;transform:translateX(-24px)}}
 .signin-drafts li{min-height:2.9em}
-.signin-drafts s{animation:none;background-size:100% 2px;transition:background-size .45s ease-out,color .45s}
+.signin-drafts s{animation:none;background-size:100% 2px;transition:background-size .45s var(--m-out),color .45s}
 .signin-drafts s.waiting{background-size:0 2px;color:#fff}
 .signin-drafts .typing::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;vertical-align:-.12em;background:#ffd84d}
 .signin:not(.seen) h1{animation:rise .7s ease both}
 .signin:not(.seen) .signin-form>*{animation:rise .55s .2s ease both}
 .signin:not(.seen) .signin-side{animation:wipe .7s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes wipe{from{clip-path:inset(0 100% 0 0)}}
 @media (max-width:860px){.signin-drafts{display:block;margin-top:16px;font-size:14px}.signin-drafts li{padding:5px 0}}
 @media (prefers-reduced-motion:reduce){.signin *{animation:none!important;transition:none!important}}
@@ -2926,7 +2917,7 @@ html:not([data-theme]) body::before{content:"";position:fixed;top:0;left:0;right
 .signin-drafts li:last-child{margin-top:10px;padding:18px 22px 20px;min-height:104px;background:#fff;color:#0b0f1f;border-radius:22px;font-size:clamp(22px,2.2vw,30px);letter-spacing:-.02em;box-shadow:0 28px 50px -20px rgba(0,0,0,.55)}
 .signin-drafts li:last-child::before{content:"you · now";display:block;margin-bottom:8px;font-size:13px;font-weight:600;letter-spacing:0;color:#667085}
 .signin-drafts .typing::after{background:currentColor}
-.signin-in{display:flex;align-items:center;margin:14px 4px 0;transition:opacity .5s,transform .5s cubic-bezier(.2,.9,.3,1.4)}
+.signin-in{display:flex;align-items:center;margin:14px 4px 0;transition:opacity .5s,transform .5s var(--m-out)}
 .signin-in b{display:grid;place-items:center;width:32px;height:32px;margin-right:-8px;border-radius:50%;border:2px solid #fff;background:#ff6b57;color:#fff;font-size:13px}
 .signin-in b:nth-child(2){background:#10b981}
 .signin-in b:nth-child(3){background:#8b5cf6}
@@ -3007,7 +2998,7 @@ html:not([data-theme]) body::before{content:"";position:fixed;top:0;left:0;right
 .plus-card li small{color:var(--muted)}
 .plus-x{color:#fff;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.25)}
 .plus-card>h2{padding-top:26px}
-@keyframes plusPop{from{transform:scale(.3) rotate(-40deg);opacity:0}}
+@keyframes plusPop{from{opacity:0;transform:scale(.5) rotate(-20deg)}}
 
 /* ===== Profile ===== */
 .profile-banner{width:auto;height:auto;aspect-ratio:3/1;margin:8px 8px 0;border-radius:20px;background-size:cover;background-position:center}
@@ -3042,3 +3033,93 @@ html:not([data-theme]) body::before{content:"";position:fixed;top:0;left:0;right
 #editD .field textarea{min-height:76px;resize:vertical}
 #editD .field .char-count{position:absolute;top:8px;right:14px;margin:0;font-size:12px}
 #editD .st-sw{margin-bottom:14px;padding:14px 16px;border:1px solid var(--border-strong);border-radius:14px}
+
+/* ===== Motion system ===== */
+:root{
+  --m-out:cubic-bezier(.22,1,.36,1);
+  --m-spring:cubic-bezier(.34,1.4,.64,1);
+  --m-fast:.16s; --m-mid:.28s; --m-slow:.42s;
+  --ease:var(--m-out); --spring:var(--m-spring);
+}
+#feed{animation:fadeSlide var(--m-slow) var(--m-out)}
+#feed.stagger>*{animation:riseIn var(--m-slow) var(--m-out) both}
+#feed.stagger>:nth-child(1){animation-delay:0s}
+#feed.stagger>:nth-child(2){animation-delay:.04s}
+#feed.stagger>:nth-child(3){animation-delay:.08s}
+#feed.stagger>:nth-child(4){animation-delay:.11s}
+#feed.stagger>:nth-child(5){animation-delay:.14s}
+#feed.stagger>:nth-child(6){animation-delay:.16s}
+#feed.stagger>:nth-child(n+7){animation-delay:.18s}
+.repost-menu,.mn-pop,.sugg,.dm-menu,.dm-emoji{animation:popMenu var(--m-mid) var(--m-out) both}
+
+/* press and hover feedback */
+button,.post-btn{-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active{scale:.95}
+button{transition:scale var(--m-fast) var(--m-out),background-color var(--m-fast) var(--m-out),color var(--m-fast) var(--m-out),border-color var(--m-fast) var(--m-out),opacity var(--m-fast) var(--m-out),transform var(--m-mid) var(--m-spring)}
+.nav button svg,.actions button svg{transition:transform var(--m-mid) var(--m-spring)}
+@media (hover:hover){.nav button:hover svg,.actions button:hover svg{transform:scale(1.14)}}
+
+/* modals now animate out as well as in */
+.modal-backdrop{animation:none!important;opacity:1;transition:opacity var(--m-mid) var(--m-out),display var(--m-mid) allow-discrete}
+.modal-backdrop .modal{animation:none!important;transition:translate var(--m-mid) var(--m-out),scale var(--m-mid) var(--m-out)}
+.modal-backdrop.hide{opacity:0;pointer-events:none}
+.modal-backdrop.hide .modal{translate:0 16px;scale:.97}
+@starting-style{
+  .modal-backdrop:not(.hide){opacity:0}
+  .modal-backdrop:not(.hide) .modal{translate:0 16px;scale:.97}
+}
+
+@media (prefers-reduced-motion:reduce){
+  :root:not([data-nomotion]) *{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ===== Bold motion ===== */
+:root{--m-bounce:cubic-bezier(.34,1.7,.5,1);--m-slow:.6s}
+@keyframes riseIn{from{opacity:0;transform:translateY(60px) scale(.9);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes fadeSlide{from{opacity:0;transform:translateX(48px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes popMenu{from{opacity:0;transform:translateY(-18px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes heartPop{0%{transform:scale(1)}20%{transform:scale(.5) rotate(-20deg)}55%{transform:scale(1.9) rotate(12deg)}100%{transform:scale(1)}}
+#feed.stagger>*{animation:riseIn var(--m-slow) var(--m-bounce) both}
+#feed.stagger>:nth-child(2){animation-delay:.08s}
+#feed.stagger>:nth-child(3){animation-delay:.16s}
+#feed.stagger>:nth-child(4){animation-delay:.24s}
+#feed.stagger>:nth-child(5){animation-delay:.3s}
+#feed.stagger>:nth-child(n+6){animation-delay:.36s}
+.repost-menu,.mn-pop,.sugg,.dm-menu,.dm-emoji{animation:popMenu .4s var(--m-bounce) both;transform-origin:top left}
+button:not(:disabled):active{scale:.85}
+@media (hover:hover){
+  .nav button:hover svg{transform:scale(1.3) rotate(-8deg)}
+  .actions button:hover svg{transform:scale(1.35)}
+}
+.modal-backdrop,.modal-backdrop .modal{transition-duration:.45s}
+.modal-backdrop .modal{transition-timing-function:var(--m-bounce)}
+.modal-backdrop.hide .modal{translate:0 80px;scale:.85}
+@starting-style{.modal-backdrop:not(.hide) .modal{translate:0 80px;scale:.85}}
+
+/* ===== Home sequence: tabs, composer, then posts ===== */
+@keyframes homeDrop{from{opacity:0;transform:translateY(-22px)}to{opacity:1;transform:none}}
+@keyframes homePost{from{opacity:0;transform:translateY(44px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes homeAvatar{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
+body.intro-head .tabs>button{animation:homeDrop .5s var(--m-out) both}
+body.intro-head .tabs>button:nth-child(2){animation-delay:.05s}
+body.intro-head #inlineComposer{animation:homeDrop .55s .08s var(--m-out) both}
+#feed{animation:none}
+#feed.stagger>*{--d:.42s;animation:homePost .65s var(--d) var(--m-spring) both}
+#feed.stagger>:nth-child(1){--d:.14s}
+#feed.stagger>:nth-child(2){--d:.21s}
+#feed.stagger>:nth-child(3){--d:.28s}
+#feed.stagger>:nth-child(4){--d:.35s}
+#feed.stagger>*{animation-delay:var(--d)}
+#feed.stagger>* .post-av-col .avatar{animation:homeAvatar .5s var(--m-bounce) both;animation-delay:calc(var(--d) + .12s)}
+
+/* ===== Smooth sidebar clicks ===== */
+.sidebar .nav button{isolation:isolate;transition:scale .25s var(--m-out),color .25s,transform .35s var(--m-out),padding .4s var(--m-out),width .4s var(--m-out),height .4s var(--m-out),gap .4s}
+.sidebar .nav button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:999px;background:var(--hover);opacity:0;scale:.8;transition:opacity .3s var(--m-out),scale .4s var(--m-spring)}
+.sidebar .nav button.active::before{opacity:1;scale:1}
+.sidebar .nav button:active,.sidebar .nav button:not(:disabled):active{scale:.96;transform:none}
+.sidebar .nav button svg{transition:transform .4s var(--m-spring),stroke-width .25s,color .25s}
+.sidebar .nav button.active svg{transform:scale(1.1)}
+@media (hover:hover){.sidebar .nav button:hover svg{transform:scale(1.12)}}
+
+/* profile tab labels stay put; only the underline moves */
+#head:has(.profile-header)+.tabs>button{animation:none}

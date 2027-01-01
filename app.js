@@ -1830,11 +1830,15 @@ function render(animate = true) {
   }
   const feed = $('feed');
   const page = [view.t, view.u?.id, view.postId, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : ''].join('|');
+  // only a real page change animates; 80ms covers the click + hashchange double render
+  const wasHome = /^(all|following)\|/.test(shownPage || '');
   if (animate) {
-    // the short window lets a double render on first open finish its animation
-    if (page === shownPage && Date.now() - shownAt > 600) animate = false;
-    else if (page !== shownPage) { shownPage = page; shownAt = Date.now(); }
+    if (page !== shownPage) {
+      shownPage = page; shownAt = Date.now();
+      document.body.classList.toggle('intro-head', !wasHome);
+    } else if (Date.now() - shownAt > 80) animate = false;
   }
+  if (!animate) document.body.classList.remove('intro-head');
   if (animate) {
     feed.style.animation = 'none';
     feed.offsetHeight;
@@ -1972,7 +1976,7 @@ function render(animate = true) {
     topbar.innerHTML = `
       <button class="back" onclick="goHome()" title="Back">${ICONS.arrowLeft}</button>
       <div>
-        <div>${u.display_name}</div>
+        <div>${esc(u.display_name)}</div>
         <small>${uBanned ? (uReview ? 'Under review' : 'Suspended') : userPostCount + ' posts'}</small>
       </div>
     `;
@@ -4791,3 +4795,25 @@ async function plusWatch() {
 }
 setInterval(() => { plusWatch(); if (me && me.is_admin && !document.hidden) plusRefresh(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) { plusWatch(); plusRefresh(); } });
+
+// sliding underline: tabs are rebuilt on every render, so remember where the line was
+(() => {
+  const tabs = document.getElementById('tabs');
+  if (!tabs) return;
+  let last = null, move = null;
+  new MutationObserver(() => {
+    const on = tabs.querySelector('button.active');
+    if (!on) { if (!tabs.children.length) last = move = null; return; }
+    const r = on.getBoundingClientRect();
+    const x = r.left + r.width / 2 - tabs.getBoundingClientRect().left + tabs.scrollLeft;
+    const group = /^(all|following)$/.test(view.t) ? 'home' : view.t + (view.u?.id || '');
+    const now = performance.now();
+    if (last && last.group === group && Math.abs(last.x - x) > 1) move = { dx: last.x - x, start: now };
+    else if (!last || last.group !== group) move = null;
+    last = { x, group };
+    const off = document.documentElement.hasAttribute('data-nomotion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!move || off || now - move.start >= 320) return;
+    const a = on.animate([{ translate: move.dx + 'px 0' }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::after' });
+    a.currentTime = now - move.start;   // a second render mid-slide carries on instead of restarting
+  }).observe(tabs, { childList: true });
+})();
