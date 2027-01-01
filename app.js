@@ -3061,42 +3061,48 @@ async function adMembers(pane, selId) {
     const S = { name: u.display_name || '', handle: u.handle || '', bio: u.bio || '', location: u.location || '', website: u.website || '', color: /^#[0-9a-fA-F]{6}$/.test((u.color || '').trim()) ? (u.color || '').trim().toLowerCase() : '#38bdf8', avatar_shape: ['circle', 'rounded', 'square'].includes((u.avatar_shape || '').trim().toLowerCase()) ? (u.avatar_shape || '').trim().toLowerCase() : 'circle', avatar_url: u.avatar_url || '', banner_url: u.banner_url || '', avFile: null, avPreview: '', avRemove: false, bnFile: null, bnPreview: '', bnRemove: false,
       badge: u.badge || '', vt: getVerifyType(u), aff: u.affiliated_handle || '', bt: u.is_bug_tester ? 'yes' : 'no', hid: u.is_hidden ? 'hidden' : 'visible',
       status: wasBan ? 'ban' : wasRev ? 'review' : 'good', reason: wasBan ? (u.ban_reason || '') : wasRev ? (u.notice_text || '') : '', dur: wasBan ? (u.banned_until ? 'keep' : 'perm') : '24h', n: '3', unit: 'days', abs: '', unban: '', withdraw: false };
-    const root = el('div', 'ad-ed ed2'), nav = el('div', 'mb-nav'), oi = order.indexOf(u.id);
-    const grid = el('div', 'ed2-grid'), rail = el('aside', 'ed2-rail'), main = el('div', 'ed2-main');
+    const root = el('div', 'ad-ed me'), nav = el('div', 'me-top'), oi = order.indexOf(u.id);
+    const grid = el('div', 'me-grid'), main = el('div', 'me-main');
     const secD = (sec, d) => { sec.children[0].after(el('p', 'ed2-desc', d)); return sec; };
     const go = d => { const t = order[oi + d]; if (t) Route.hash = '#/admin/members/' + t; };
     const pv = adBtn('‹', 'ghost', () => go(-1)), nx = adBtn('›', 'ghost', () => go(1)); pv.disabled = oi <= 0; nx.disabled = oi < 0 || oi >= order.length - 1; pv.title = 'Previous member'; nx.title = 'Next member';
-    nav.append(adBtn('← All members', 'ghost', () => { Route.hash = '#/admin/members'; }), el('span', 'mb-sp'), pv, nx); root.appendChild(nav);
-    const hero = el('div', 'ad-hero'), av = avatar(u); av.onclick = null;
-    const hn = el('div', 'ad-hero-n'); hn.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) hn.appendChild(vb);
+    nav.append(adBtn('← All members', 'ghost', () => { Route.hash = '#/admin/members'; }), el('span', 'mb-sp'), el('span', 'me-pos', oi >= 0 ? (oi + 1) + ' of ' + order.length : ''), pv, nx); root.appendChild(nav);
+    // the header is the editor for the pictures: what you see is what gets saved
+    const card = el('section', 'me-card'), hb = el('div', 'me-banner'), av = el('div', 'me-av'), hn = el('div', 'me-name'), nmT = el('span', null, u.display_name), handleT = el('small', null, '@' + u.handle);
+    hn.appendChild(nmT); const vb = verifyBadgeEl(u); if (vb) hn.appendChild(vb);
     const tags = el('div', 'ad-tags');
     if (u.is_admin) tags.appendChild(adTag('Admin', 'acc')); if (u.is_bug_tester) tags.appendChild(adTag('Bug tester', 'acc')); if (u.is_hidden) tags.appendChild(adTag('Hidden'));
     if (wasBan) tags.appendChild(adTag(u.banned_until ? 'Banned until ' + fmtDT(u.banned_until) : 'Permanently banned', 'ban'));
     if (wasRev) tags.appendChild(adTag('Under review', 'warn')); if (u.notice_kind === 'warning') tags.appendChild(adTag('Warning not acknowledged', 'warn'));
-    if (u.created_at) tags.appendChild(adTag('Joined ' + new Date(u.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })));
-    const hb = el('div', 'ad-hero-b'); if (u.banner_url) hb.style.backgroundImage = `url("${u.banner_url}")`; else hb.style.background = 'linear-gradient(135deg, ' + (u.color || '#38bdf8') + '55, rgba(var(--accent-rgb), .08))';
-    const ht = el('div', 'ad-hero-t'), hbody = el('div', 'ad-hero-body'), fs = el('div', 'ad-hero-s'); ht.append(hn, el('small', null, '@' + u.handle), tags); hbody.append(av, ht);
-    [[posts.filter(x => x.user_id === u.id && !x.parent_id).length, 'Posts'], [follows.filter(x => x.followee === u.id).length, 'Followers'], [follows.filter(x => x.follower === u.id).length, 'Following']].forEach(([n, l]) => { const d = el('div'); d.append(el('b', null, String(n)), el('span', null, l)); fs.appendChild(d); });
-    hero.append(hb, hbody, fs); rail.appendChild(hero);
+    const acts = el('div', 'me-acts');
+    acts.append(adBtn('View profile', 'ghost', () => openProfile(u.handle)), adBtn('Copy user ID', 'ghost', () => navigator.clipboard.writeText(u.id).then(() => toast('User ID copied'), () => toast('Could not copy', 'err'))));
+    const line = el('div', 'me-facts');
+    [[posts.filter(x => x.user_id === u.id && !x.parent_id).length, 'Posts'], [follows.filter(x => x.follower === u.id).length, 'Following'], [follows.filter(x => x.followee === u.id).length, 'Followers']].forEach(([n, l]) => { const d = el('span'); d.append(el('b', null, String(n)), document.createTextNode(' ' + l)); line.appendChild(d); });
+    if (u.created_at) line.appendChild(el('span', null, 'Joined ' + new Date(u.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })));
+    const who = el('div', 'me-who'); who.append(hn, handleT, line, tags);
+    const avWrap = el('div', 'me-avwrap'); avWrap.appendChild(av);
+    const head = el('div', 'me-head'); head.append(avWrap, acts);
+    card.append(hb, head, who); root.appendChild(card);
     const TABS = [
-      ['profile', 'Profile'],
-      ['access', 'Badges & Access'],
-      ['mod', 'Moderation'],
-      ['posts', 'Posts'],
-      ['modhistory', 'Moderation History']
+      ['profile', 'Profile', 'Name, bio, links and photo shape', 'user'],
+      ['access', 'Badges & access', 'Verification, titles, visibility', 'plusSeal'],
+      ['mod', 'Moderation', 'Warn, review or ban', 'flag'],
+      ['posts', 'Posts', 'Recent posts and replies', 'reply'],
+      ['modhistory', 'History', 'Everything done to this account', 'stats']
     ];
-    const panes = {}, tabBtns = {}, tabBar = el('div', 'mb-tabs');
+    const panes = {}, tabBtns = {}, tabBar = el('div', 'me-nav');
     tabBar.setAttribute('role', 'tablist');
     tabBar.setAttribute('aria-label', 'Member editor sections');
     const validTabKeys = new Set(TABS.map(([k]) => k));
     if (!validTabKeys.has(curTab)) curTab = 'profile';
-    TABS.forEach(([k, l], idx) => {
+    TABS.forEach(([k, l, sub, ico], idx) => {
       const pane = el('div', 'mb-pane');
       pane.id = 'ed2Pane_' + k;
       pane.setAttribute('role', 'tabpanel');
       pane.setAttribute('aria-labelledby', 'ed2Tab_' + k);
       panes[k] = pane;
-      const tb = el('button', null, l);
+      const tb = el('button'), ic = el('i'), tx = el('span');
+      ic.innerHTML = X_ICO[ico]; tx.append(el('b', null, l), el('small', null, sub)); tb.append(ic, tx);
       tb.type = 'button';
       tb.id = 'ed2Tab_' + k;
       tb.setAttribute('role', 'tab');
@@ -3143,9 +3149,8 @@ async function adMembers(pane, selId) {
       }
     }
     if (wasBan || wasRev) tabBtns.mod?.appendChild(el('i', 'mb-dot'));
-    rail.appendChild(tabBar);
     TABS.forEach(([k]) => main.appendChild(panes[k]));
-    grid.append(rail, main);
+    grid.append(tabBar, main);
     root.appendChild(grid);
     const MOD_HISTORY_FILTERS = [
       ['all', 'All', null],
@@ -3334,185 +3339,44 @@ async function adMembers(pane, selId) {
       });
     }
 
-    const kv = el('div', 'mb-kv'); [['Joined', u.created_at ? fmtDT(u.created_at) : 'Unknown'], ['User ID', u.id], ['Bio', u.bio || 'No bio']].forEach(([k, v]) => { const d = el('div'); d.append(el('span', null, k), el('b', null, v)); kv.appendChild(d); });
     let syncProfilePreview = () => {};
-    const buildMediaAndPreview = () => {
-      const revUrls = [];
-      const makeFilePreview = (file, prev) => {
-        if (prev && prev.startsWith('blob:')) { try { URL.revokeObjectURL(prev); } catch (e) {} }
-        if (!file) return '';
-        const url = URL.createObjectURL(file);
-        revUrls.push(url);
-        return url;
+    const buildMedia = () => {
+      const CAM = XI('<path d="M13 5H9L7 7.5H5A2 2 0 0 0 3 9.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><circle cx="11.5" cy="13.5" r="3.5"/><path d="M18.5 2.5v6M15.5 5.5h6"/>');
+      const UNDO = XI('<path d="M4 9h10a6 6 0 0 1 0 12h-3M4 9l4-4M4 9l4 4"/>');
+      const drop = url => { if (url && url.startsWith('blob:')) { try { URL.revokeObjectURL(url); } catch (e) {} } };
+      const tool = (svg, label, fn) => { const b = el('button', 'me-tool'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = svg; b.onclick = fn; return b; };
+      const X = XI('<path d="M6 6l12 12M18 6 6 18"/>');
+      const media = (k, label, box) => {   // k: 'av' or 'bn'
+        const input = el('input'); input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+        const set = (file, remove) => { drop(S[k + 'Preview']); S[k + 'File'] = file; S[k + 'Preview'] = file ? URL.createObjectURL(file) : ''; S[k + 'Remove'] = remove; if (!file) input.value = ''; syncProfilePreview(); recompute(); };
+        input.onchange = () => {
+          const f = input.files && input.files[0];
+          if (!f) return;
+          if (!f.type.startsWith('image/') || f.size > 3e6) { input.value = ''; toast('Image under 3MB only', 'err'); return; }
+          set(f, false);
+        };
+        const pick = tool(CAM, 'Change ' + label, () => input.click()), rem = tool(X, 'Remove ' + label, () => set(null, true)), undo = tool(UNDO, 'Keep current ' + label, () => set(null, false));
+        const bar = el('div', 'me-tools'); bar.append(pick, rem, undo, input); box.appendChild(bar);
+        return { rem, undo };
       };
-      const pvCard = el('div', 'ad2-pv-card');
-      const pvBn = el('div', 'ad2-pv-banner');
-      const pvBnEmpty = el('span', 'ad2-pv-empty-tag', 'No banner');
-      pvBn.appendChild(pvBnEmpty);
-      const pvBody = el('div', 'ad2-pv-body');
-      const pvTop = el('div', 'ad2-pv-top');
-      const pvAv = el('div', 'ad2-pv-av');
-      const pvMeta = el('div', 'ad2-pv-meta');
-      const pvName = el('b');
-      const pvHandle = el('small');
-      pvMeta.append(pvName, pvHandle);
-      pvTop.append(pvAv, pvMeta);
-      const pvBio = el('div', 'ad2-pv-bio');
-      const pvSub = el('div', 'ad2-pv-sub');
-      pvBody.append(pvTop, pvBio, pvSub);
-      pvCard.append(pvBn, pvBody);
-
-      const avInput = el('input', 'ad2-file-in'); avInput.type = 'file'; avInput.accept = 'image/*';
-      const avThumb = el('div', 'ad2-media-thumb-av');
-      const avStatus = el('div', 'ad-m');
-      const avPickBtn = adBtn('Upload avatar', 'ghost', () => avInput.click());
-      const avRemBtn = adBtn('Remove avatar', 'danger', () => {
-        S.avFile = null;
-        if (S.avPreview && S.avPreview.startsWith('blob:')) { try { URL.revokeObjectURL(S.avPreview); } catch (e) {} }
-        S.avPreview = '';
-        S.avRemove = true;
-        avInput.value = '';
-        syncProfilePreview();
-        recompute();
-      });
-      const avUndoBtn = adBtn('Keep current', 'ghost', () => {
-        S.avFile = null;
-        if (S.avPreview && S.avPreview.startsWith('blob:')) { try { URL.revokeObjectURL(S.avPreview); } catch (e) {} }
-        S.avPreview = '';
-        S.avRemove = false;
-        avInput.value = '';
-        syncProfilePreview();
-        recompute();
-      });
-      avInput.onchange = () => {
-        const f = avInput.files && avInput.files[0];
-        if (!f) return;
-        if (!f.type.startsWith('image/') || f.size > 3e6) {
-          avInput.value = '';
-          toast('Image under 3MB only', 'err');
-          return;
-        }
-        S.avFile = f;
-        S.avRemove = false;
-        S.avPreview = makeFilePreview(f, S.avPreview);
-        syncProfilePreview();
-        recompute();
-      };
-      const avBox = el('div', 'ad2-media-box');
-      const avHead = el('h4'); avHead.append(el('span', null, 'Profile picture'));
-      const avRow = el('div', 'ad2-media-row');
-      const avInfo = el('div'); avInfo.append(avStatus, el('div', 'ad-hint', 'PNG, JPG, GIF or WebP up to 3 MB. Uploaded on save.'));
-      avRow.append(avThumb, avInfo);
-      const avActs = el('div', 'ad2-media-acts'); avActs.append(avPickBtn, avRemBtn, avUndoBtn);
-      avBox.append(avHead, avInput, avRow, avActs);
-
-      const bnInput = el('input', 'ad2-file-in'); bnInput.type = 'file'; bnInput.accept = 'image/*';
-      const bnThumb = el('div', 'ad2-media-thumb-bn');
-      const bnStatus = el('div', 'ad-m');
-      const bnPickBtn = adBtn('Upload banner', 'ghost', () => bnInput.click());
-      const bnRemBtn = adBtn('Remove banner', 'danger', () => {
-        S.bnFile = null;
-        if (S.bnPreview && S.bnPreview.startsWith('blob:')) { try { URL.revokeObjectURL(S.bnPreview); } catch (e) {} }
-        S.bnPreview = '';
-        S.bnRemove = true;
-        bnInput.value = '';
-        syncProfilePreview();
-        recompute();
-      });
-      const bnUndoBtn = adBtn('Keep current', 'ghost', () => {
-        S.bnFile = null;
-        if (S.bnPreview && S.bnPreview.startsWith('blob:')) { try { URL.revokeObjectURL(S.bnPreview); } catch (e) {} }
-        S.bnPreview = '';
-        S.bnRemove = false;
-        bnInput.value = '';
-        syncProfilePreview();
-        recompute();
-      });
-      bnInput.onchange = () => {
-        const f = bnInput.files && bnInput.files[0];
-        if (!f) return;
-        if (!f.type.startsWith('image/') || f.size > 3e6) {
-          bnInput.value = '';
-          toast('Image under 3MB only', 'err');
-          return;
-        }
-        S.bnFile = f;
-        S.bnRemove = false;
-        S.bnPreview = makeFilePreview(f, S.bnPreview);
-        syncProfilePreview();
-        recompute();
-      };
-      const bnBox = el('div', 'ad2-media-box');
-      const bnHead = el('h4'); bnHead.append(el('span', null, 'Profile banner'));
-      const bnInfo = el('div'); bnInfo.append(bnStatus, el('div', 'ad-hint', 'Wide image recommended, up to 3 MB. Uploaded on save.'));
-      const bnActs = el('div', 'ad2-media-acts'); bnActs.append(bnPickBtn, bnRemBtn, bnUndoBtn);
-      bnBox.append(bnHead, bnInput, bnThumb, bnInfo, bnActs);
-
-      const mediaGrid = el('div', 'ad2-media-grid');
-      mediaGrid.append(avBox, bnBox);
-
+      const bnT = media('bn', 'banner', hb), avT = media('av', 'profile picture', avWrap);
+      const note = el('div', 'me-note'); card.appendChild(note);
       syncProfilePreview = () => {
-        const accent = /^#[0-9a-f]{6}$/i.test((S.color || '').trim()) ? (S.color || '').trim().toLowerCase() : '#38bdf8';
+        const accent = /^#[0-9a-f]{6}$/i.test((S.color || '').trim()) ? S.color.trim().toLowerCase() : '#38bdf8';
         const shape = ['circle', 'rounded', 'square'].includes(String(S.avatar_shape || '').toLowerCase()) ? String(S.avatar_shape).toLowerCase() : 'circle';
         const effAv = S.avFile ? S.avPreview : (S.avRemove ? '' : (S.avatar_url || ''));
         const effBn = S.bnFile ? S.bnPreview : (S.bnRemove ? '' : (S.banner_url || ''));
-        const dispN = (S.name || '').trim() || u.display_name || 'Member';
-        const dispH = ((S.handle || '').trim().replace(/^@+/, '') || u.handle || 'user');
-
-        pvAv.dataset.shape = shape;
-        avThumb.dataset.shape = shape;
-        if (effAv) {
-          pvAv.style.backgroundImage = `url("${effAv}")`;
-          pvAv.style.backgroundColor = '';
-          pvAv.textContent = '';
-          avThumb.style.backgroundImage = `url("${effAv}")`;
-          avThumb.style.backgroundColor = '';
-          avThumb.textContent = '';
-        } else {
-          const init = dispN.charAt(0).toUpperCase() || '?';
-          pvAv.style.backgroundImage = '';
-          pvAv.style.background = DEFAULT_AVATAR;
-          pvAv.textContent = '';
-          avThumb.style.backgroundImage = '';
-          avThumb.style.background = DEFAULT_AVATAR;
-          avThumb.textContent = '';
-        }
-        if (effBn) {
-          pvBn.style.backgroundImage = `url("${effBn}")`;
-          pvBn.style.background = '';
-          pvBnEmpty.style.display = 'none';
-          bnThumb.style.backgroundImage = `url("${effBn}")`;
-          bnThumb.style.background = '';
-          bnThumb.textContent = '';
-        } else {
-          pvBn.style.backgroundImage = '';
-          pvBn.style.background = `linear-gradient(135deg, ${accent}55, rgba(var(--accent-rgb), .08))`;
-          pvBnEmpty.style.display = '';
-          bnThumb.style.backgroundImage = '';
-          bnThumb.style.background = `linear-gradient(135deg, ${accent}33, rgba(var(--accent-rgb), .06))`;
-          bnThumb.textContent = 'No banner set';
-        }
-        pvName.textContent = dispN;
-        pvHandle.textContent = '@' + dispH;
-        pvBio.textContent = (S.bio || '').trim() || 'No bio set.';
-        const parts = [];
-        if ((S.location || '').trim()) parts.push('Location: ' + (S.location || '').trim());
-        if ((S.website || '').trim()) parts.push('Website: ' + (S.website || '').trim());
-        parts.push('Shape: ' + shape);
-        pvSub.textContent = parts.join(' · ');
-
-        avStatus.textContent = S.avFile ? ('New file selected: ' + S.avFile.name) : S.avRemove ? 'Will remove avatar on save' : (S.avatar_url ? 'Current avatar set' : 'Using the default picture');
-        avRemBtn.disabled = !effAv && !S.avFile;
-        avUndoBtn.style.display = (S.avFile || S.avRemove) ? '' : 'none';
-
-        bnStatus.textContent = S.bnFile ? ('New file selected: ' + S.bnFile.name) : S.bnRemove ? 'Will remove banner on save' : (S.banner_url ? 'Current banner set' : 'No banner set');
-        bnRemBtn.disabled = !effBn && !S.bnFile;
-        bnUndoBtn.style.display = (S.bnFile || S.bnRemove) ? '' : 'none';
+        av.dataset.shape = shape;
+        av.style.background = effAv ? `center/cover url("${effAv}")` : DEFAULT_AVATAR;
+        hb.style.background = effBn ? `center/cover url("${effBn}")` : `linear-gradient(135deg, ${accent}55, rgba(var(--accent-rgb), .08))`;
+        nmT.textContent = (S.name || '').trim() || u.display_name || 'Member';
+        handleT.textContent = '@' + ((S.handle || '').trim().replace(/^@+/, '') || u.handle || 'user');
+        avT.rem.classList.toggle('hide', !effAv); avT.undo.classList.toggle('hide', !(S.avFile || S.avRemove));
+        bnT.rem.classList.toggle('hide', !effBn); bnT.undo.classList.toggle('hide', !(S.bnFile || S.bnRemove));
+        note.textContent = [S.avFile ? 'New picture, uploads on save.' : S.avRemove ? 'Picture will be removed on save.' : '', S.bnFile ? 'New banner, uploads on save.' : S.bnRemove ? 'Banner will be removed on save.' : ''].filter(Boolean).join(' ');
       };
-      syncProfilePreview();
-      return { pvCard, mediaGrid };
     };
-    const { pvCard, mediaGrid } = buildMediaAndPreview();
+    buildMedia();
 
     const up = posts.filter(x => x.user_id === u.id).slice(0, 12);
     if (!up.length) panes.posts.appendChild(adEmpty('No posts yet', 'Nothing to moderate here.'));
@@ -3546,9 +3410,7 @@ async function adMembers(pane, selId) {
     inCol.oninput = () => { S.color = inCol.value; if (/^#[0-9a-fA-F]{6}$/.test(inCol.value.trim())) colPicker.value = inCol.value.trim(); syncProfilePreview(); recompute(); };
     const shapeSeg = adSeg([['circle', 'Circle'], ['rounded', 'Rounded'], ['square', 'Square']], S.avatar_shape, v => { S.avatar_shape = v; syncProfilePreview(); recompute(); });
     const gStyle = el('div', 'ad-grid'); gStyle.append(adField('Avatar shape', shapeSeg));
-    panes.profile.appendChild(secD(adSec('Live profile preview', pvCard), 'Preview updates as you edit fields, shape, avatar or banner.'));
-    panes.profile.appendChild(secD(adSec('Profile media', mediaGrid), 'Upload replacement images into your admin storage folder or remove existing media.'));
-    panes.profile.appendChild(secD(adSec('Identity', g1, fBio, gLocWeb, gStyle), 'How this person appears across Drafts.')); panes.profile.appendChild(adSec('Account', kv));
+    panes.profile.appendChild(secD(adSec('Profile', g1, fBio, gLocWeb, gStyle), 'How this person appears across Drafts. Change the pictures on the header above.'));
 
     const inBadge = el('input', 'ad-in'); inBadge.value = S.badge; inBadge.maxLength = 20; inBadge.placeholder = 'e.g. Mod, VIP'; inBadge.oninput = () => { S.badge = inBadge.value; recompute(); };
     const inAff = el('input', 'ad-in'); inAff.value = S.aff; inAff.placeholder = 'org_handle (optional)'; inAff.oninput = () => { S.aff = inAff.value; recompute(); };
@@ -3562,7 +3424,10 @@ async function adMembers(pane, selId) {
     const sec3 = adSec('Moderation');
     if (self) sec3.appendChild(el('div', 'ad-m', 'You can’t warn or ban your own account.'));
     else {
-      sec3.appendChild(adSeg([['good', 'Good standing', '#22c55e'], ['warn', 'Warning', '#fbbf24'], ['review', 'Review', '#a78bfa'], ['ban', 'Ban', '#ef4444']], S.status, v => { S.status = v; syncMod(); recompute(); }));
+      const states = adSeg([['good', 'Good standing', '#22c55e'], ['warn', 'Warning', '#fbbf24'], ['review', 'Review', '#a78bfa'], ['ban', 'Ban', '#ef4444']], S.status, v => { S.status = v; syncMod(); recompute(); });
+      states.classList.add('me-states');
+      ['No restrictions.', 'They see your message and must acknowledge it.', 'Restricted while you look into it.', 'Locked out, for a time or for good.'].forEach((d, i) => states.children[i].appendChild(el('small', null, d)));
+      sec3.appendChild(states);
       lblReason = el('label'); taReason = el('textarea', 'ad-in'); taReason.value = S.reason; taReason.maxLength = 500; taReason.oninput = () => { S.reason = taReason.value; recompute(); };
       pReason = el('div', 'ad-f'); pReason.append(lblReason, taReason);
       chipsEl = el('div', 'ad-chips');
@@ -4574,15 +4439,22 @@ sb.auth.onAuthStateChange(function(ev,s){if(!s)return;var a=L(),x=a[s.user.id];i
 var pill=document.getElementById('mePill');pill&&new MutationObserver(function(){save()}).observe(pill,{childList:true});
 window.__more=function(a){popMenu(a,[['Settings and privacy',openSettings,false,X_ICO.gear],['Display',function(){openSettings();setSettingsTab('appearance')},false,X_ICO.palette],['Muted and blocked',openBlocked,false,X_ICO.block],['Install app',openInstall,false,X_ICO.install]])};
 var CHECK='<svg class="acm-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Current account"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
-function manage(){var d=makeDlg('acctD'),box=el('div','int-box'),h=el('div','int-head'),all=L();h.appendChild(el('strong',null,'Manage accounts'));var x=el('button','icon-close','\u2715');x.type='button';x.setAttribute('aria-label','Close');x.onclick=function(){d.close()};h.appendChild(x);box.appendChild(h);
- box.appendChild(el('p','acct-note','Accounts saved on this device. Removing one only forgets it here.'));
- Object.keys(all).forEach(function(id){var p=all[id].p,cur=me&&id===me.id,row=el('div','acct-row'),v=avatar(p),t=el('div'),b=el('button','acct-btn',cur?'Log out':'Remove');v.onclick=null;t.append(el('b',null,p.display_name),el('small',null,'@'+p.handle));b.type='button';
-  b.onclick=function(){var q=L();delete q[id];W(q);if(cur){d.close();logoutUser()}else manage()};row.append(v,t,b);box.appendChild(row)});
- d.appendChild(box);if(!d.open)d.showModal()}
+function manage(){var d=makeDlg('acctD'),box=el('div','ac-box'),h=el('div','ac-head'),all=L();if(me&&!all[me.id])all[me.id]={p:me};
+ var x=el('button','ac-x','\u2715');x.type='button';x.setAttribute('aria-label','Close');x.onclick=function(){d.close()};h.append(el('h2',null,'Accounts'),x);box.appendChild(h);
+ var list=el('div','ac-card');
+ Object.keys(all).sort(function(a,b){return (me&&b===me.id)-(me&&a===me.id)}).forEach(function(id){var acc=all[id],p=acc.p,cur=me&&id===me.id,row=el('div','ac-row'),go=el('button','ac-acc'),v=avatar(p),t=el('span');go.type='button';v.onclick=null;t.append(el('b',null,p.display_name),el('small',null,'@'+p.handle));go.append(v,t);row.appendChild(go);
+  if(cur){var ok=el('span','ac-on','\u2713');ok.setAttribute('aria-label','Current account');go.appendChild(ok)}
+  else{go.onclick=function(){d.close();switchTo(id,acc)};var rm=el('button','ac-rm','\u2715');rm.type='button';rm.title='Remove from this device';rm.setAttribute('aria-label','Remove @'+p.handle+' from this device');rm.onclick=function(){var q=L();delete q[id];W(q);manage()};row.appendChild(rm)}
+  list.appendChild(row)});
+ var add=el('button','ac-card ac-add');add.type='button';add.append(el('b',null,'Add an existing account'),el('i',null,'+'),el('small',null,'Have more than one Drafts account? Add it here and switch between them without logging in again.'));add.onclick=function(){d.close();addAccount()};
+ var out=el('button','ac-card ac-out');out.type='button';out.innerHTML=X_ICO.out;out.appendChild(el('span',null,'Log out of all accounts'));out.onclick=async function(){if(!await confirmX('Log out of all accounts?','Every account saved on this device is logged out here.','Log out',true))return;d.close();W({});logoutUser()};
+ box.append(list,add,out);d.appendChild(box);if(!d.open)d.showModal()}
+function addAccount(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});Route.hash='';location.reload()})}
+function switchTo(id,x){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);toast('Please log in to @'+x.p.handle+' again')})})})}
 window.__acm=function(a){var all=L(),rows=[];
  if(me&&!all[me.id])all[me.id]={p:me};
- Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<b>'+e(x.p.display_name)+'</b><small>@'+e(x.p.handle)+'</small>',tail:cur?CHECK:'',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
- rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});Route.hash='';location.reload()})}},{h:'Manage accounts',on:manage},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
+ Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<b>'+e(x.p.display_name)+'</b><small>@'+e(x.p.handle)+'</small>',tail:cur?CHECK:'',on:cur?null:function(){switchTo(id,x)}})});
+ rows.push('-',{h:'Add an existing account',on:addAccount},{h:'Manage accounts',on:manage},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
  show(a,rows)};
 })();
 ;
