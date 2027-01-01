@@ -215,28 +215,39 @@ function adCrumb(tab, id) {
   $('adPageS').textContent = u ? '@' + u.handle : leaf ? meta[0] : meta[1];
   $('adBack').classList.toggle('hide', !leaf); $('adBack').onclick = () => openAdmin(tab);
 }
-function adTabs() {
-  const mt = $('adMaint'); if (mt) mt.classList.toggle('hide', !maint.on);
-  const box = $('adTabs'); if (!box) return; box.textContent = '';
+// the sidebar is built once and then only updated: rebuilding it swaps the button under the mouse, which makes it flicker
+function adBuildTabs(box) {
   const lbl = Object.fromEntries(ADM_TABS);
+  const icon = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   ADX_GROUPS.forEach(([g, keys]) => {
     const ks = keys.filter(k => lbl[k]); if (!ks.length) return;
     if (g) box.appendChild(el('span', 'adx-grp', g));
     ks.forEach(k => {
-      const b = el('button', 'adx-item' + (adm.tab === k ? ' on' : '')); b.type = 'button'; b.title = lbl[k];
-      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ADX_ICO[k] + '</svg>';
-      b.appendChild(el('span', 'adx-lbl', lbl[k]));
-      if (adm.tab === k) b.setAttribute('aria-current', 'page');
-      const n = k === 'reports' ? reportCount : k === 'tickets' ? tkOpen : 0;
-      if (n) b.appendChild(el('span', 'ad-pill' + (k === 'reports' ? ' red' : ''), n > 99 ? '99+' : String(n)));
+      const b = el('button', 'adx-item'); b.type = 'button'; b.title = lbl[k]; b.dataset.tab = k;
+      b.innerHTML = icon(ADX_ICO[k]); b.appendChild(el('span', 'adx-lbl', lbl[k]));
       b.onclick = () => openAdmin(k); box.appendChild(b);
     });
   });
   // the other places to go
-  const out = (label, href, icon, n) => { const a = el('a', 'adx-item ext'); a.href = href; a.title = label; a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icon + '</svg>'; a.appendChild(el('span', 'adx-lbl', label)); if (n) a.appendChild(el('span', 'ad-pill', String(n))); box.appendChild(a); };
+  const out = (label, href, d, tab) => { const a = el('a', 'adx-item ext'); a.href = href; a.title = label; if (tab) a.dataset.tab = tab; a.innerHTML = icon(d); a.appendChild(el('span', 'adx-lbl', label)); box.appendChild(a); };
   box.appendChild(el('span', 'adx-grp', 'Elsewhere'));
-  out('Tickets', '../tickets/', ADX_ICO.tickets, tkOpen);
+  out('Tickets', '../tickets/', ADX_ICO.tickets, 'tickets');
   out('Back to Drafts', '../', '<path d="M20 12H4M10 6l-6 6 6 6"/>');
+}
+function adTabs() {
+  const mt = $('adMaint'); if (mt) mt.classList.toggle('hide', !maint.on);
+  const box = $('adTabs'); if (!box) return;
+  if (!box.childElementCount) adBuildTabs(box);
+  box.querySelectorAll('.adx-item[data-tab]').forEach(b => {
+    const k = b.dataset.tab, on = adm.tab === k;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    const n = k === 'reports' ? reportCount : k === 'tickets' ? tkOpen : 0;
+    let pill = b.querySelector('.ad-pill');
+    if (!n) { if (pill) pill.remove(); return; }
+    if (!pill) pill = b.appendChild(el('span', 'ad-pill' + (k === 'reports' ? ' red' : '')));
+    pill.textContent = n > 99 ? '99+' : String(n);
+  });
 }
 // loading placeholder (skeleton rows) used by admin pages instead of a bare "Loading…"
 const adSkel = (n = 3) => { const w = el('div', 'adx-skel-wrap'); w.setAttribute('aria-busy', 'true'); for (let i = 0; i < n; i++) w.appendChild(el('div', 'adx-skel')); return w; };
