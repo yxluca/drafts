@@ -2291,6 +2291,7 @@ body.on-dm:not(.on-admin) #feed.stagger>*{animation:none}
 [data-accent="lavender"]{--accent:#a78bfa;--accent-rgb:167,139,250;--accent-grad:linear-gradient(135deg,color-mix(in srgb,#a78bfa 78%,#fff),color-mix(in srgb,#a78bfa 78%,#000));--ambient-1:rgba(167,139,250,.09);--ambient-2:rgba(167,139,250,.06);--auth-top:color-mix(in srgb,#a78bfa 16%,#000)}
 [data-accent="mint"]{--accent:#14c896;--accent-rgb:20,200,150;--accent-grad:linear-gradient(135deg,color-mix(in srgb,#14c896 78%,#fff),color-mix(in srgb,#14c896 78%,#000));--ambient-1:rgba(20,200,150,.09);--ambient-2:rgba(20,200,150,.06);--auth-top:color-mix(in srgb,#14c896 16%,#000)}
 [data-accent="copper"]{--accent:#c2703d;--accent-rgb:194,112,61;--accent-grad:linear-gradient(135deg,color-mix(in srgb,#c2703d 78%,#fff),color-mix(in srgb,#c2703d 78%,#000));--ambient-1:rgba(194,112,61,.09);--ambient-2:rgba(194,112,61,.06);--auth-top:color-mix(in srgb,#c2703d 16%,#000)}
+[data-accent="claude"]{--accent:#d97757;--accent-rgb:217,119,87;--accent-grad:linear-gradient(135deg,color-mix(in srgb,#d97757 78%,#fff),color-mix(in srgb,#d97757 78%,#000));--ambient-1:rgba(217,119,87,.09);--ambient-2:rgba(217,119,87,.06);--auth-top:color-mix(in srgb,#d97757 16%,#000)}
 /* gradient accents keep their gradient in every theme (Pure black and Light flatten the plain ones) */
 html[data-accent="g-sunset"]{--accent:#f7705a;--accent-rgb:247,112,90;--accent-grad:linear-gradient(120deg,#f97316,#f43f5e,#a855f7)!important;--auth-top:color-mix(in srgb,#f7705a 16%,#000)}
 html[data-accent="g-sunset"]:not([data-theme]){--ambient-1:rgba(249,115,22,.13);--ambient-2:rgba(168,85,247,.1)}
@@ -2312,6 +2313,22 @@ html[data-accent="g-peach"]{--accent:#fa7a63;--accent-rgb:250,122,99;--accent-gr
 html[data-accent="g-peach"]:not([data-theme]){--ambient-1:rgba(251,146,60,.13);--ambient-2:rgba(244,114,182,.1)}
 html[data-accent="g-holo"]{--accent:#6d8cf5;--accent-rgb:109,140,245;--accent-grad:linear-gradient(120deg,#0891b2,#7c3aed,#db2777,#d97706)!important;--auth-top:color-mix(in srgb,#6d8cf5 16%,#000)}
 html[data-accent="g-holo"]:not([data-theme]){--ambient-1:rgba(8,145,178,.13);--ambient-2:rgba(217,119,6,.1)}
+html[data-accent="g-claude"]{--accent:#d97757;--accent-rgb:217,119,87;--accent-grad:linear-gradient(120deg,#b4532f,#d97757,#e09a4f)!important;--auth-top:color-mix(in srgb,#d97757 16%,#000)}
+html[data-accent="g-claude"]:not([data-theme]){--ambient-1:rgba(180,83,47,.13);--ambient-2:rgba(224,154,79,.1)}
+html[data-accent="g-berry"]{--accent:#c0398f;--accent-rgb:192,57,143;--accent-grad:linear-gradient(120deg,#7e22ce,#be185d,#e11d48)!important;--auth-top:color-mix(in srgb,#c0398f 16%,#000)}
+html[data-accent="g-berry"]:not([data-theme]){--ambient-1:rgba(126,34,206,.13);--ambient-2:rgba(225,29,72,.1)}
+html[data-accent="g-forest"]{--accent:#1f9d6a;--accent-rgb:31,157,106;--accent-grad:linear-gradient(120deg,#166534,#059669,#65a30d)!important;--auth-top:color-mix(in srgb,#1f9d6a 16%,#000)}
+html[data-accent="g-forest"]:not([data-theme]){--ambient-1:rgba(22,101,52,.13);--ambient-2:rgba(101,163,13,.1)}
+html[data-accent="g-twilight"]{--accent:#6a63d8;--accent-rgb:106,99,216;--accent-grad:linear-gradient(120deg,#1e3a8a,#6d28d9,#c2410c)!important;--auth-top:color-mix(in srgb,#6a63d8 16%,#000)}
+html[data-accent="g-twilight"]:not([data-theme]){--ambient-1:rgba(30,58,138,.13);--ambient-2:rgba(194,65,12,.1)}
+html[data-accent="g-sakura"]{--accent:#e4699a;--accent-rgb:228,105,154;--accent-grad:linear-gradient(120deg,#db2777,#f472b6,#fb7185)!important;--auth-top:color-mix(in srgb,#e4699a 16%,#000)}
+html[data-accent="g-sakura"]:not([data-theme]){--ambient-1:rgba(219,39,119,.13);--ambient-2:rgba(251,113,133,.1)}
+html[data-accent="g-neon"]{--accent:#3b8fe8;--accent-rgb:59,143,232;--accent-grad:linear-gradient(120deg,#059669,#0284c7,#7c3aed)!important;--auth-top:color-mix(in srgb,#3b8fe8 16%,#000)}
+html[data-accent="g-neon"]:not([data-theme]){--ambient-1:rgba(5,150,105,.13);--ambient-2:rgba(124,58,237,.1)}
+html[data-accent="g-citrus"]{--accent:#d98b0b;--accent-rgb:217,139,11;--accent-grad:linear-gradient(120deg,#ea580c,#d97706,#65a30d)!important;--auth-top:color-mix(in srgb,#d98b0b 16%,#000)}
+html[data-accent="g-citrus"]:not([data-theme]){--ambient-1:rgba(234,88,12,.13);--ambient-2:rgba(101,163,13,.1)}
+html[data-accent="g-frost"]{--accent:#3f95d6;--accent-rgb:63,149,214;--accent-grad:linear-gradient(120deg,#0369a1,#0ea5e9,#6366f1)!important;--auth-top:color-mix(in srgb,#3f95d6 16%,#000)}
+html[data-accent="g-frost"]:not([data-theme]){--ambient-1:rgba(3,105,161,.13);--ambient-2:rgba(99,102,241,.1)}
 html[data-accent^="g-"] :is(.post-btn,.btn-post,.plus-promo .btn-post,.tk-btn,.auth-box .btn,.tp-btn.primary,.gate-btn,.toast,.nav .nav-count,.ov-bars i){background-image:var(--accent-grad);background-size:200% 200%}
 html[data-accent^="g-"] :is(.post-btn,.btn-post,.tk-btn,.auth-box .btn,.tp-btn.primary,.gate-btn){animation:gradDrift 5s ease-in-out infinite alternate}
 html[data-accent^="g-"] .tabs button.active span::after,html[data-accent^="g-"] .set-tabs button.on{background-image:var(--accent-grad)}
