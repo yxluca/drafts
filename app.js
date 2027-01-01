@@ -985,13 +985,13 @@ $('aPhoto').onchange = e => {
   $('aGo').textContent = 'Create account'; $('aErr').textContent = '';
 };
 
-// "Live Draft" on the sign-in screen: someone overthinks a post, then just sends it. The names are made up.
+// "Live Draft" on the sign-in screen: someone overthinks a post, then just sends it. Replies are written for the demo, not real posts.
 (() => {
   const view = $('authView'), card = $('ldCard'), text = $('ldText'), btn = $('ldPost');
   const scripts = [
-    { tries: ['hey so I was thinking, and this might be dumb', 'does anyone maybe want to possibly'], post: 'food at 8. who’s in?', replies: [['sam', 'me'], ['alex', 'omw already'], ['jules', 'save me a seat']] },
-    { tries: ['ok so hear me out, you might hate this', 'not to be weird but'], post: 'movie night friday. I pick', replies: [['alex', 'you picked last time'], ['sam', 'bringing snacks'], ['jules', 'fine. no horror']] },
-    { tries: ['I’ve been working on this for ages and', 'it’s probably not even good'], post: 'made a thing. be nice', replies: [['jules', 'send it NOW'], ['sam', 'ok that’s actually sick'], ['alex', 'hall of fame']] }
+    { tries: ['hey so I was thinking, and this might be dumb', 'does anyone maybe want to possibly'], post: 'food at 8. who’s in?', replies: [['luca', 'me'], ['tech', 'omw already'], ['claude', 'can’t eat. still in']] },
+    { tries: ['ok so hear me out, you might hate this', 'not to be weird but'], post: 'movie night friday. I pick', replies: [['tech', 'you picked last time'], ['luca', 'bringing snacks'], ['claude', 'I’ll keep score']] },
+    { tries: ['I’ve been working on this for ages and', 'it’s probably not even good'], post: 'made a thing. be nice', replies: [['luca', 'send it NOW'], ['tech', 'ok that’s actually sick'], ['claude', 'found one bug. love it']] }
   ];
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-nomotion');
   const away = () => document.hidden || view.classList.contains('hide');
@@ -999,7 +999,7 @@ $('aPhoto').onchange = e => {
   const state = s => { $('ldState').textContent = s; };
   const reply = ([name, said]) => {
     const li = el('li'), p = el('p');
-    p.append(el('b', null, name), said); li.append(el('b', 'ld-av', name[0].toUpperCase()), p); $('ldReplies').appendChild(li);
+    p.append(el('b', null, name), said); const av = el('b', 'ld-av', name[0].toUpperCase()); av.dataset.who = name; li.append(av, p); $('ldReplies').appendChild(li);
   };
   const scrap = line => {
     const box = $('ldScrap'); box.appendChild(el('li', null, line));
