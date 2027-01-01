@@ -22,7 +22,8 @@ const getLocalMeta = () => ({});
 const render = () => {}, drawAnnouncement = () => {}, applyMaint = () => {};
 let reportCount = 0, tkOpen = 0, admHook = null;
 const applyProfileRow = row => { me = { ...me, ...row }; };
-function setReportCount(n) { reportCount = n; if (admHook) admHook(); }
+// only stores the number: redrawing from here would loop, because drawing Reports calls this
+function setReportCount(n) { reportCount = n; }
 
 // everything the admin pages read up front
 async function load() {
