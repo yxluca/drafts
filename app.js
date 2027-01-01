@@ -985,26 +985,49 @@ $('aPhoto').onchange = e => {
   $('aGo').textContent = 'Create account'; $('aErr').textContent = '';
 };
 
-// intro plays once per visit; after that the screen just appears
+// "Live Draft" on the sign-in screen: someone overthinks a post, then just sends it. The names are made up.
 (() => {
-  const view = $('authView'), lines = [...view.querySelectorAll('.signin-drafts li')];
-  let seen = false;
-  try { seen = !!sessionStorage.getItem('drafts_intro'); sessionStorage.setItem('drafts_intro', '1'); } catch (e) {}
-  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { view.classList.add('seen'); return; }
-  const text = lines.map(li => li.textContent);
-  const nodes = lines.map(li => li.querySelector('s') || li);
-  nodes.forEach(n => { n.textContent = ''; n.classList.add('waiting'); });
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const view = $('authView'), card = $('ldCard'), text = $('ldText'), btn = $('ldPost');
+  const scripts = [
+    { tries: ['hey so I was thinking, and this might be dumb', 'does anyone maybe want to possibly'], post: 'food at 8. who’s in?', replies: [['sam', 'me'], ['alex', 'omw already'], ['jules', 'save me a seat']] },
+    { tries: ['ok so hear me out, you might hate this', 'not to be weird but'], post: 'movie night friday. I pick', replies: [['alex', 'you picked last time'], ['sam', 'bringing snacks'], ['jules', 'fine. no horror']] },
+    { tries: ['I’ve been working on this for ages and', 'it’s probably not even good'], post: 'made a thing. be nice', replies: [['jules', 'send it NOW'], ['sam', 'ok that’s actually sick'], ['alex', 'hall of fame']] }
+  ];
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-nomotion');
+  const away = () => document.hidden || view.classList.contains('hide');
+  const wait = async ms => { await new Promise(r => setTimeout(r, ms)); while (away()) await new Promise(r => setTimeout(r, 500)); };
+  const state = s => { $('ldState').textContent = s; };
+  const reply = ([name, said]) => {
+    const li = el('li'), p = el('p');
+    p.append(el('b', null, name), said); li.append(el('b', 'ld-av', name[0].toUpperCase()), p); $('ldReplies').appendChild(li);
+  };
+  const scrap = line => {
+    const box = $('ldScrap'); box.appendChild(el('li', null, line));
+    while (box.children.length > 2) box.firstChild.remove();
+  };
+  const reset = () => { card.classList.remove('sent'); btn.classList.remove('ready', 'press'); text.textContent = ''; $('ldScrap').textContent = ''; $('ldReplies').textContent = ''; $('ldLikes').textContent = '0'; state('drafting…'); };
+  const type = async (line, speed) => {
+    for (const ch of line) { text.textContent += ch; btn.classList.add('ready'); await wait(speed + Math.random() * speed); }
+  };
+  if (still()) {
+    const s = scripts[0];
+    s.tries.forEach(scrap); text.textContent = s.post; s.replies.forEach(reply); $('ldLikes').textContent = '3'; state('now'); card.classList.add('sent');
+    return;
+  }
   (async () => {
-    await wait(500);
-    for (let i = 0; i < nodes.length; i++) {
-      nodes[i].classList.add('typing');
-      for (const ch of text[i]) { nodes[i].textContent += ch; await wait(i === 2 ? 70 : 28); }
-      await wait(250);
-      nodes[i].classList.remove('typing', 'waiting');
-      await wait(350);
+    for (let n = 0; ; n++) {
+      const s = scripts[n % scripts.length];
+      reset(); await wait(700);
+      for (const line of s.tries) {
+        await type(line, 26); state('overthinking…'); await wait(700);
+        scrap(line); text.textContent = ''; btn.classList.remove('ready'); await wait(450); state('drafting…');
+      }
+      await type(s.post, 48); await wait(650);
+      btn.classList.add('press'); await wait(180);
+      btn.classList.remove('press'); card.classList.add('sent'); state('now');
+      for (let i = 0; i < s.replies.length; i++) { await wait(850); reply(s.replies[i]); $('ldLikes').textContent = i + 1; }
+      await wait(4200);
     }
-    view.classList.add('seen');
   })();
 })();
 $('aSwap').onclick = () => setSignup(!signup);
