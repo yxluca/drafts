@@ -3124,8 +3124,6 @@ body.intro-head #inlineComposer{animation:homeDrop .55s .08s var(--m-out) both}
 /* profile tab labels stay put; only the underline moves */
 #head:has(.profile-header)+.tabs>button{animation:none}
 
-/* attachment remove button, password dialog */
+/* attachment remove button */
 .att-x{margin-left:8px;color:var(--muted);font-weight:700;background:none;border:0;cursor:pointer}
 .att-x:hover{color:var(--text)}
-.pw-in{display:block;width:100%;margin-bottom:10px;padding:12px;border-radius:12px;background:var(--input-bg);border:1px solid var(--border)}
-.pw-err{color:#f87171;font-size:13px;min-height:18px}

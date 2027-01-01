@@ -8,8 +8,6 @@ document.querySelectorAll('[data-brand-slot]').forEach(slot => slot.innerHTML = 
 
 const SUPABASE_URL = "https://pajasltjgebggwwlsjkb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_W0dEG2qWME1eUQq3ecTGYA_HruwYkEn";
-// read before createClient, which consumes and clears the URL fragment of a password-reset link
-let recovering = /type=recovery/.test(location.hash);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -961,7 +959,6 @@ function setSignup(v){
   $('aSwap').textContent = v ? 'Already have an account? Sign in' : 'Create an account';
   $('aPass').autocomplete = v ? 'new-password' : 'current-password';
   $('aEmailLbl').textContent = v ? 'Email' : 'Email or username';
-  $('aForgot').classList.toggle('hide', v);
   showStep(1);
 }
 function showStep(n){
@@ -983,30 +980,6 @@ function showStep(n){
   form.classList.remove('slide', 'slide-back'); void form.offsetWidth; form.classList.add(back ? 'slide-back' : 'slide');
 }
 $('aBack').onclick = () => showStep(step - 1);
-$('aForgot').onclick = async () => {
-  const email = $('aEmail').value.trim(), err = $('aErr');
-  if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Type your email address above, then press “Forgot password?” again.'; $('aEmail').focus(); return; }
-  $('aForgot').disabled = true;
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-  $('aForgot').disabled = false;
-  err.textContent = error ? error.message : 'If that address has an account, a reset link is on its way.';
-};
-function openPasswordModal() {
-  if (!me || $('pwModal')) return;
-  closeSettings();
-  const wrap = el('div'); wrap.id = 'pwModal';
-  const field = label => { const i = el('input', 'pw-in'); i.type = 'password'; i.placeholder = label; i.autocomplete = 'new-password'; i.setAttribute('aria-label', label); wrap.appendChild(i); return i; };
-  const a = field('New password'), b = field('Repeat new password'), err = el('div', 'pw-err'); wrap.appendChild(err);
-  mkModal(recovering ? 'Choose a new password' : 'Change password', wrap, [['Cancel', 'btn-outline', c => { recovering = false; c(); }], ['Save', 'btn-post', async (c, bt) => {
-    if (a.value.length < 6) { err.textContent = 'Password needs at least 6 characters.'; return; }
-    if (a.value !== b.value) { err.textContent = 'Those passwords don’t match.'; return; }
-    bt.disabled = true;
-    const { error } = await sb.auth.updateUser({ password: a.value });
-    if (error) { err.textContent = error.message; bt.disabled = false; return; }
-    recovering = false; c(); toast('Password changed');
-  }]]);
-  setTimeout(() => a.focus(), 60);
-}
 $('aPhoto').onchange = e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -1089,7 +1062,7 @@ $('aGo').onclick = async () => {
   $('aGo').disabled = true;
   try { await authSubmit(); } finally { $('aGo').disabled = false; }
 };
-sb.auth.onAuthStateChange((_e,s)=>{ if (_e === 'PASSWORD_RECOVERY') { recovering = true; if (booted) setTimeout(openPasswordModal, 0); } if(s) { if (booted && me && me.id===s.user.id) return; boot(s.user.id); } else { booted=false; me=null; resetSession(); if (liveCh) { sb.removeChannel(liveCh); liveCh=null; } if (dm.ch) { sb.removeChannel(dm.ch); dm.ch = null; } dmTypeStop(); dm.react = {}; dm.convs = []; dm.mem = {}; dm.unread = {}; dm.loaded = false; dm.split = null; dm.list = null; dm.msgs = []; dm.urls = {}; dm.replyTo = null; showAuth(true); clearInterval(modTick); modSig = ''; $('banView').classList.add('hide'); } });
+sb.auth.onAuthStateChange((_e,s)=>{ if(s) { if (booted && me && me.id===s.user.id) return; boot(s.user.id); } else { booted=false; me=null; resetSession(); if (liveCh) { sb.removeChannel(liveCh); liveCh=null; } if (dm.ch) { sb.removeChannel(dm.ch); dm.ch = null; } dmTypeStop(); dm.react = {}; dm.convs = []; dm.mem = {}; dm.unread = {}; dm.loaded = false; dm.split = null; dm.list = null; dm.msgs = []; dm.urls = {}; dm.replyTo = null; showAuth(true); clearInterval(modTick); modSig = ''; $('banView').classList.add('hide'); } });
 
 let mfaBusy = null;   // uid being booted / verified: extra auth events for it must not start a second boot()
 async function boot(uid) {
@@ -1136,7 +1109,6 @@ async function bootMain(uid) {
   handleRoute();
   clearTimeout(timer);
   ensureLive();
-  if (recovering) openPasswordModal();
 }
 
 /* ---- pagination: the feed loads a growing window of newest posts; likes are fetched only for loaded posts ---- */
