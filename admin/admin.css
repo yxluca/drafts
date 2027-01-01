@@ -395,3 +395,54 @@ body.admin:not(.ready):not(.gated) #adminPage{visibility:hidden}
   #adminPage .me-nav{top:62px}
 }
 @media (max-width:700px){#adminPage .ad-save{bottom:8px}}
+
+/* ===== motion: the entrance plays on opening a page, as on Drafts ===== */
+body.boot #adminPage .adx-brand{animation:ptDrop .55s var(--m-out) backwards}
+body.boot #adminPage .adx-item{animation:ptSide .5s var(--m-spring) backwards}
+body.boot #adminPage #adMe{animation:ptRise .6s .35s var(--m-spring) backwards}
+body.intro #adminPage .adx-main>header>*{animation:ptDrop .5s var(--m-out) backwards}
+body.intro #adminPage .ad-body{animation:none}
+body.intro #adminPage .ad-body>*{animation:ptRise .6s var(--m-spring) backwards}
+body.intro #adminPage :is(.kp,.ov>*,.me-main>*){animation:ptRise .6s var(--m-spring) backwards}
+body.intro #adminPage :is(.mb-user,.adx-list>*){animation:ptSlide .55s var(--m-spring) backwards}
+body.intro #adminPage :is(.me-av,.mb-user .avatar){animation:ptPop .5s .2s var(--m-bounce) backwards}
+body.intro #adminPage .ov-bars i{animation:adGrow .6s var(--m-spring) backwards}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(2){animation-delay:0.12s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(3){animation-delay:0.18s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(4){animation-delay:0.24s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(5){animation-delay:0.30s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(6){animation-delay:0.36s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(7){animation-delay:0.42s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(8){animation-delay:0.48s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(9){animation-delay:0.54s}
+body.intro #adminPage :is(.ad-body>*,.kp,.ov>*,.mb-user,.adx-list>*,.me-main>*):nth-child(10){animation-delay:0.60s}
+body.boot #adminPage .adx-item:nth-of-type(2){animation-delay:0.10s}
+body.boot #adminPage .adx-item:nth-of-type(3){animation-delay:0.15s}
+body.boot #adminPage .adx-item:nth-of-type(4){animation-delay:0.20s}
+body.boot #adminPage .adx-item:nth-of-type(5){animation-delay:0.25s}
+body.boot #adminPage .adx-item:nth-of-type(6){animation-delay:0.30s}
+body.boot #adminPage .adx-item:nth-of-type(7){animation-delay:0.35s}
+body.boot #adminPage .adx-item:nth-of-type(8){animation-delay:0.40s}
+body.intro #adminPage .ov-bars>:nth-child(2) i,body.intro #adminPage .ov-bars i:nth-child(2){animation-delay:0.070s}
+body.intro #adminPage .ov-bars>:nth-child(3) i,body.intro #adminPage .ov-bars i:nth-child(3){animation-delay:0.105s}
+body.intro #adminPage .ov-bars>:nth-child(4) i,body.intro #adminPage .ov-bars i:nth-child(4){animation-delay:0.140s}
+body.intro #adminPage .ov-bars>:nth-child(5) i,body.intro #adminPage .ov-bars i:nth-child(5){animation-delay:0.175s}
+body.intro #adminPage .ov-bars>:nth-child(6) i,body.intro #adminPage .ov-bars i:nth-child(6){animation-delay:0.210s}
+body.intro #adminPage .ov-bars>:nth-child(7) i,body.intro #adminPage .ov-bars i:nth-child(7){animation-delay:0.245s}
+body.intro #adminPage .ov-bars>:nth-child(8) i,body.intro #adminPage .ov-bars i:nth-child(8){animation-delay:0.280s}
+body.intro #adminPage .ov-bars>:nth-child(9) i,body.intro #adminPage .ov-bars i:nth-child(9){animation-delay:0.315s}
+body.intro #adminPage .ov-bars>:nth-child(10) i,body.intro #adminPage .ov-bars i:nth-child(10){animation-delay:0.350s}
+body.intro #adminPage .ov-bars>:nth-child(11) i,body.intro #adminPage .ov-bars i:nth-child(11){animation-delay:0.385s}
+body.intro #adminPage .ov-bars>:nth-child(12) i,body.intro #adminPage .ov-bars i:nth-child(12){animation-delay:0.420s}
+body.intro #adminPage .ov-bars>:nth-child(13) i,body.intro #adminPage .ov-bars i:nth-child(13){animation-delay:0.455s}
+body.intro #adminPage .ov-bars>:nth-child(14) i,body.intro #adminPage .ov-bars i:nth-child(14){animation-delay:0.490s}
+#adminPage .adx-item svg{transition:transform .4s var(--m-spring),color .25s}
+#adminPage .adx-item{transition:background-color .2s,translate .3s var(--m-spring)}
+#adminPage .adx-item.on svg{transform:scale(1.1)}
+#adminPage :is(.kp,.mb-user,.ov>*){transition:translate .3s var(--m-spring),border-color .25s,box-shadow .3s,background-color .2s}
+@media (hover:hover){
+  #adminPage .adx-item:hover svg{transform:scale(1.22) rotate(-8deg)}
+  #adminPage .adx-item:hover{translate:3px 0}
+  #adminPage .kp:hover{translate:0 -4px;border-color:rgba(var(--accent-rgb),.5);box-shadow:0 10px 30px rgba(var(--accent-rgb),.14)}
+  #adminPage .ov>*:hover{box-shadow:0 8px 28px rgba(var(--accent-rgb),.07)}
+}
