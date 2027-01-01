@@ -2752,6 +2752,16 @@ function adSeg(opts, val, on) {
   set(val); return s;
 }
 
+function adSwitch(title, desc, on, change) {
+  const l = el('label', 'ad-sw'), t = el('span'), i = el('input'), k = el('i');
+  t.append(el('b', null, title), el('small', null, desc)); i.type = 'checkbox'; i.checked = !!on; i.onchange = () => change(i.checked); l.append(t, i, k); return l;
+}
+function adRadios(opts, val, on) {   // opts: [value, label, explanation, colour]
+  const s = adSeg(opts.map(o => [o[0], o[1], o[3]]), val, on); s.className = 'ad-radios';
+  opts.forEach((o, i) => { const b = s.children[i]; b.textContent = ''; const t = el('span'); t.append(el('b', null, o[1]), el('small', null, o[2])); b.append(t, el('i')); });
+  return s;
+}
+
 function canAdminEditPost(post) {
   if (!post || !post.id) return false;
   if (getRepostOfId(post) || post.repost_of_id) return false;
@@ -2868,16 +2878,12 @@ const ADX_ICO = {
   activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
   site: '<path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.5 2.5-2.4-.6-.6-2.4z"/>' };
 function adCrumb(tab, id) {
-  const c = $('adCrumb'); if (!c) return; c.textContent = '';
-  const meta = ADX_META[tab] || ADX_META.overview, root = me.is_admin ? 'Admin' : 'Tickets', sep = () => el('span', 'sep', '/');
-  const crumbs = [];
-  let leaf = '';
-  if (id && tab === 'members') leaf = profilesById[id] ? '@' + profilesById[id].handle : 'Member';
-  else if (id && tab === 'tickets') leaf = id === 'new' ? 'New ticket' : tkId(+id);
-  if (me.is_admin) { const r = el('button', null, root); r.type = 'button'; r.onclick = () => openAdmin('overview'); crumbs.push(r, sep()); }
-  if (leaf) { const t = el('button', null, meta[0]); t.type = 'button'; t.onclick = () => openAdmin(tab); crumbs.push(t, sep(), el('span', 'cur', leaf)); }
-  else crumbs.push(el('span', 'cur', meta[0]));
-  c.append(...crumbs);
+  const t = $('adPageT'); if (!t) return;
+  const meta = ADX_META[tab] || ADX_META.overview, u = tab === 'members' && id ? profilesById[id] : null;
+  const leaf = u ? u.display_name : id && tab === 'tickets' ? (id === 'new' ? 'New ticket' : 'Ticket ' + tkId(+id)) : '';
+  t.textContent = leaf || meta[0];
+  $('adPageS').textContent = u ? '@' + u.handle : leaf ? meta[0] : meta[1];
+  $('adBack').classList.toggle('hide', !leaf); $('adBack').onclick = () => openAdmin(tab);
 }
 function adTabs() {
   const mt = $('adMaint'); if (mt) mt.classList.toggle('hide', !maint.on);
@@ -2906,7 +2912,7 @@ function showAdmin(tab, id) {
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.id === 'admBtn'));
   if (!pg.dataset.ready) {
     pg.dataset.ready = '1';
-    pg.innerHTML = `<div class="adx"><aside class="adx-side"><div class="adx-brand"><div class="adx-ico">${ADI_SHIELD}</div><div class="adx-brand-t"><b id="adTitle"></b><small>Drafts</small></div></div><nav class="adx-nav" id="adTabs" aria-label="Admin Panel sections"></nav><div class="adx-sfoot"><div class="adx-me" id="adMe"></div><button class="adx-rail-btn" id="adRail" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span>Collapse</span></button></div></aside><div class="adx-main"><header class="adx-head"><div class="adx-crumb" id="adCrumb"></div><div class="adx-tools"><span class="ad-tag warn hide" id="adMaint">Maintenance on</span><button class="adx-ibtn" id="adRefresh" type="button" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button></div></header><div class="adx-title"><h1 id="adPageT"></h1><p id="adPageS"></p></div><div class="ad-body" id="adBody"></div></div></div>`;
+    pg.innerHTML = `<div class="adx"><aside class="adx-side"><div class="adx-brand"><div class="adx-ico">${ADI_SHIELD}</div><div class="adx-brand-t"><b id="adTitle"></b><small>Drafts</small></div></div><nav class="adx-nav" id="adTabs" aria-label="Admin Panel sections"></nav><div class="adx-sfoot"><div class="adx-me" id="adMe"></div><button class="adx-rail-btn" id="adRail" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg><span>Collapse</span></button></div></aside><div class="adx-main"><header class="adx-head"><button class="adx-ibtn adx-back hide" id="adBack" type="button" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button><div class="adx-titles"><h1 id="adPageT"></h1><p id="adPageS"></p></div><div class="adx-tools"><span class="ad-tag warn hide" id="adMaint">Maintenance on</span><button class="adx-ibtn" id="adRefresh" type="button" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></button></div></header><div class="ad-body" id="adBody"></div></div></div>`;
     $('adRefresh').onclick = () => { const b = $('adRefresh'); if (b.classList.contains('spin')) return; b.classList.add('spin'); const bd = $('adBody'); bd.classList.remove('ad-quiet'); Promise.all([Promise.resolve(ADM_VIEWS[adm.tab] && ADM_VIEWS[adm.tab](bd, adm.id, false)), new Promise(r => setTimeout(r, 600))]).catch(() => {}).then(() => b.classList.remove('spin')); };
   }
   if (!pg.dataset.rail) {
@@ -2918,7 +2924,6 @@ function showAdmin(tab, id) {
   $('adTitle').textContent = me.is_admin ? 'Admin Panel' : 'Bug tickets';
   { const mw = $('adMe'); mw.textContent = ''; const av = avatar(me); av.onclick = null; const t = el('div', 'adx-me-t'); t.append(el('b', null, me.display_name || me.handle), el('small', null, '@' + me.handle + ' · ' + (me.is_admin ? 'Admin' : 'Bug tester'))); mw.append(av, t); }
   adm.tab = tab; adTabs(); adCrumb(tab, id);
-  { const m = ADX_META[tab] || ADX_META.overview; $('adPageT').textContent = m[0]; $('adPageS').textContent = m[1]; }
   const live = { overview: 1, reports: 1, tickets: 1 };
   admHook = t => { adTabs(); if (live[adm.tab] && (t === adm.tab || adm.tab === 'overview') && !adm.tid) { $('adBody').classList.add('ad-quiet'); ADM_VIEWS[adm.tab]($('adBody'), adm.id, true); } };
   if (same && tab === 'members' && adm.select) { adm.id = id; adm.select(id); return; }
@@ -2939,12 +2944,6 @@ async function adOverview(pane, quiet) {
   const users = Object.values(profilesById), rows = d => d.data || [];
   pane.textContent = '';
 
-  // status line
-  const todo = reportCount + tkOpen, bar = el('div', 'ov-bar'), stt = el('span', 'ad-status' + (todo ? ' warn' : ''));
-  stt.append(el('i'), document.createTextNode(todo ? todo + (todo === 1 ? ' item needs' : ' items need') + ' attention' : 'Nothing needs attention'));
-  bar.append(stt, el('span', 'dv'), el('span', null, 'Signed in as @' + me.handle));
-  pane.appendChild(bar);
-
   // key figures
   const verified = users.filter(u => getVerifyType(u) !== 'none').length, banned = users.filter(isCurrentlyBanned).length,
     review = users.filter(u => u.under_review && !isCurrentlyBanned(u)).length, staff = users.filter(u => u.is_admin || u.is_bug_tester).length;
@@ -2964,13 +2963,15 @@ async function adOverview(pane, quiet) {
   });
   pane.appendChild(kp);
 
-  // panels
-  const grid = el('div', 'ov'), left = el('div', 'ov-col'), right = el('div', 'ov-col'); grid.append(left, right);
-  const panel = (host, title, tab, count) => {
-    const c = el('div', 'ad-panel'), h = el('div', 'ad-panel-h'), b = el('div', 'ad-panel-b'), a = el('button', 'ad-link', 'View all'); a.type = 'button'; a.onclick = () => openAdmin(tab);
-    h.appendChild(el('h3', null, title)); if (count != null) h.appendChild(el('span', 'ad-count', String(count))); h.appendChild(a); c.append(h, b); host.appendChild(c); return b;
+  // sections, most urgent first
+  const grid = el('div', 'ov');
+  const panel = (title, tab, count) => {
+    const c = el('div', 'ad-panel'), h = el('div', 'ad-panel-h'), b = el('div', 'ad-panel-b');
+    h.appendChild(el('h3', null, title)); if (count != null) h.appendChild(el('span', 'ad-count', String(count))); c.append(h, b);
+    if (tab) { const a = el('button', 'ad-link', 'Show more'); a.type = 'button'; a.onclick = () => openAdmin(tab); c.appendChild(a); }
+    grid.appendChild(c); return b;
   };
-  const ca = panel(left, 'Recent activity', 'activity'), cr = panel(right, 'Open reports', 'reports', reportCount), ct = panel(right, 'Open tickets', 'tickets', tkOpen);
+  const cr = panel('Open reports', 'reports', reportCount), ct = panel('Open tickets', 'tickets', tkOpen), cc = panel('New members', null, null), ca = panel('Recent activity', 'activity');
   rows(au).forEach(r => ca.appendChild(auditRow(r, true)));
   if (!rows(au).length) ca.appendChild(adEmpty('Nothing logged yet', 'Admin actions will show up here.'));
   if (!rows(rp).length) cr.appendChild(adEmpty('All clear', 'No reports waiting.'));
@@ -2991,8 +2992,8 @@ async function adOverview(pane, quiet) {
   const DAYS = 14, t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const bk = Array.from({ length: DAYS }, (_, i) => { const d = new Date(t0); d.setDate(d.getDate() - (DAYS - 1 - i)); return { d, n: 0 }; });
   users.forEach(u => { if (!u.created_at) return; const t = new Date(u.created_at); t.setHours(0, 0, 0, 0); const i = Math.round((t - bk[0].d) / 864e5); if (i >= 0 && i < DAYS) bk[i].n++; });
-  const total = bk.reduce((a, x) => a + x.n, 0), mx = Math.max(1, ...bk.map(x => x.n)), cc = panel(right, 'New members', null, total);
-  cc.previousSibling.querySelector('.ad-link').remove();
+  const total = bk.reduce((a, x) => a + x.n, 0), mx = Math.max(1, ...bk.map(x => x.n));
+  cc.previousSibling.appendChild(el('span', 'ad-count', total + ' in 14 days'));
   const ch = el('div', 'ov-chart'), bars = el('div', 'ov-bars'), fd = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   bk.forEach((x, i) => { const col = el('div', x.n ? (i === DAYS - 1 ? 't' : '') : 'z'), b = el('i'); col.dataset.tip = fd(x.d) + ' · ' + x.n; b.style.height = x.n ? Math.max(10, Math.round(x.n / mx * 100)) + '%' : '2px'; col.appendChild(b); bars.appendChild(col); });
   const ax = el('div', 'ov-axis'); ax.append(el('span', null, fd(bk[0].d)), el('span', null, 'Today')); ch.append(bars, ax); cc.appendChild(ch);
@@ -3002,7 +3003,6 @@ async function adOverview(pane, quiet) {
 // ---- members
 async function adMembers(pane, selId) {
   adm.tid = null; pane.textContent = ''; pane.appendChild(adSkel(4));
-  if (!adm.mv) adm.mv = window.matchMedia('(min-width: 861px)').matches ? 'table' : 'grid';
   let users = [], filter = 'all', cur = selId || '', curTab = 'profile';
   const fetchUsers = async () => { const { data, error } = await sb.from('profiles').select('*').order('created_at'); if (error) { toast('Could not load members: ' + (error.message || 'unknown error'), 'err'); return; } users = data || []; };
   await fetchUsers();
@@ -3010,45 +3010,31 @@ async function adMembers(pane, selId) {
   let sort = 'new', order = [];
   const isStaffU = u => u.is_admin || u.is_bug_tester;
   const statusOf = u => isCurrentlyBanned(u) ? ['Banned', 'ban'] : u.under_review ? ['Review', 'warn'] : u.notice_kind === 'warning' ? ['Warned', 'warn'] : u.is_admin ? ['Admin', 'acc'] : u.is_bug_tester ? ['Tester', 'acc'] : u.is_hidden ? ['Hidden', ''] : null;
-  const stats = el('div', 'mb-stats'), tools = el('div', 'mb-tools'), chips = el('div', 'ad-chips'), grid = el('div', 'mb-grid');
-  const search = el('input', 'ad-in ad-search'); search.placeholder = 'Search by name or @handle…';
-  const sel = el('select', 'ad-in'); [['new', 'Newest first'], ['old', 'Oldest first'], ['az', 'A to Z'], ['posts', 'Most posts']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; sel.appendChild(o); });
-  tools.append(search, sel, adSeg([['table', 'Table'], ['grid', 'Cards']], adm.mv, v => { adm.mv = v; draw(); })); listV.append(stats, tools, chips, grid);
+  const tools = el('div', 'mb-tools'), chips = el('div', 'ad-chips'), grid = el('div', 'mb-people');
+  const search = el('input', 'ad-in ad-search'); search.placeholder = 'Search members';
+  const sel = el('select', 'ad-in mb-sort'); sel.setAttribute('aria-label', 'Sort'); [['new', 'Newest'], ['old', 'Oldest'], ['az', 'A to Z'], ['posts', 'Most posts']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; sel.appendChild(o); });
+  tools.append(search, sel); listV.append(tools, chips, grid);
   search.oninput = () => draw(); sel.onchange = () => { sort = sel.value; draw(); };
   const FIL = [['all', 'All', () => true], ['banned', 'Banned', isCurrentlyBanned], ['verified', 'Verified', u => getVerifyType(u) !== 'none'], ['staff', 'Staff', isStaffU], ['hidden', 'Hidden', u => !!u.is_hidden]];
   const postN = u => posts.filter(x => x.user_id === u.id && !x.parent_id).length;
-  const memberTable = arr => {
-    const t = el('table', 'adx-tbl'), hd = el('thead'), hr = el('tr'), tb = el('tbody');
-    [['Member', ''], ['Status', ''], ['Posts', 'c-posts num'], ['Followers', 'c-fol num'], ['Joined', 'c-join']].forEach(([l, c]) => { const th = el('th', c, l); th.scope = 'col'; hr.appendChild(th); });
-    hd.appendChild(hr);
-    arr.forEach(u => {
-      const tr = el('tr', 'adx-trow'), go = () => { Route.hash = '#/admin/members/' + u.id; }; tr.tabIndex = 0; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
-      const c1 = el('td', 'adx-who'), av = avatar(u); av.onclick = null; const tx = el('div', 'adx-who-t'), nm = el('div', 'adx-who-n'); nm.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
-      tx.append(nm, el('small', null, '@' + u.handle)); c1.append(av, tx);
-      const c2 = el('td'), tg = statusOf(u); c2.appendChild(tg ? adTag(tg[0], tg[1]) : el('span', 'ad-st', 'Active'));
-      tr.append(c1, c2, el('td', 'c-posts num', String(postN(u))), el('td', 'c-fol num', String(follows.filter(x => x.followee === u.id).length)),
-        el('td', 'c-join ad-m', u.created_at ? new Date(u.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : ''));
-      tb.appendChild(tr);
-    });
-    t.append(hd, tb); return t;
-  };
   function draw() {
-    stats.textContent = ''; chips.textContent = ''; grid.textContent = '';
-    [[users.length, 'Members'], [users.filter(FIL[2][2]).length, 'Verified'], [users.filter(isStaffU).length, 'Staff'], [users.filter(isCurrentlyBanned).length, 'Banned']].forEach(([n, l]) => { const d = el('div'); d.append(el('b', null, String(n)), el('span', null, l)); stats.appendChild(d); });
+    chips.textContent = ''; grid.textContent = '';
     FIL.forEach(([k, l, f]) => { const c = el('button', 'ad-chip' + (k === filter ? ' on' : ''), l + ' ' + users.filter(f).length); c.type = 'button'; c.onclick = () => { filter = k; draw(); }; chips.appendChild(c); });
     const q = search.value.trim().toLowerCase(), f = FIL.find(x => x[0] === filter)[2];
     const arr = users.filter(u => f(u) && (!q || ((u.handle || '') + ' ' + (u.display_name || '')).toLowerCase().includes(q)));
     arr.sort(sort === 'old' ? (p, q2) => new Date(p.created_at) - new Date(q2.created_at) : sort === 'az' ? (p, q2) => (p.display_name || '').localeCompare(q2.display_name || '') : sort === 'posts' ? (p, q2) => postN(q2) - postN(p) : (p, q2) => new Date(q2.created_at) - new Date(p.created_at));
     order = arr.map(u => u.id);
     if (!arr.length) { grid.appendChild(adEmpty('No members match', 'Try a different search or filter.')); return; }
-    if (adm.mv === 'table') { grid.className = 'adx-tblwrap'; grid.appendChild(memberTable(arr)); return; }
-    grid.className = 'mb-grid';
     arr.forEach(u => {
-      const c = el('button', 'mb-card'); c.type = 'button';
-      const bn = el('div', 'mb-card-b'); if (u.banner_url) bn.style.backgroundImage = `url("${u.banner_url}")`; else bn.style.background = 'linear-gradient(135deg, ' + (u.color || '#38bdf8') + '66, rgba(var(--accent-rgb), .08))';
-      const av = avatar(u); av.onclick = null; const nm = el('div', 'mb-card-n'); nm.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
-      const ft = el('div', 'mb-card-f'); ft.append(el('span', null, postN(u) + ' posts'), el('span', null, follows.filter(x => x.followee === u.id).length + ' followers')); const tg = statusOf(u); if (tg) ft.appendChild(adTag(tg[0], tg[1]));
-      c.append(bn, av, nm, el('small', null, '@' + u.handle), ft); c.onclick = () => { Route.hash = '#/admin/members/' + u.id; }; grid.appendChild(c);
+      const r = el('div', 'mb-user'); r.tabIndex = 0; r.setAttribute('role', 'button');
+      const go = () => { Route.hash = '#/admin/members/' + u.id; }; r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); };
+      const av = avatar(u); av.onclick = null;
+      const t = el('div', 'mb-user-t'), nm = el('div', 'mb-user-n'); nm.appendChild(el('b', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
+      const tg = statusOf(u); if (tg) nm.appendChild(adTag(tg[0], tg[1]));
+      t.append(nm, el('small', null, '@' + u.handle)); if (u.bio) t.appendChild(el('p', null, u.bio));
+      const n = postN(u), f = follows.filter(x => x.followee === u.id).length;
+      t.appendChild(el('small', 'mb-user-m', n + (n === 1 ? ' post · ' : ' posts · ') + f + (f === 1 ? ' follower' : ' followers') + (u.created_at ? ' · joined ' + new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '')));
+      r.append(av, t, el('span', 'mb-user-go', 'Manage')); grid.appendChild(r);
     });
   }
   adm.select = id => { cur = id || ''; const has = !!cur && users.some(x => x.id === cur); listV.classList.toggle('hide', has); ed.classList.toggle('hide', !has); if (has) { form(cur); window.scrollTo(0, 0); } else draw(); };
@@ -3066,7 +3052,7 @@ async function adMembers(pane, selId) {
     const secD = (sec, d) => { sec.children[0].after(el('p', 'ed2-desc', d)); return sec; };
     const go = d => { const t = order[oi + d]; if (t) Route.hash = '#/admin/members/' + t; };
     const pv = adBtn('‹', 'ghost', () => go(-1)), nx = adBtn('›', 'ghost', () => go(1)); pv.disabled = oi <= 0; nx.disabled = oi < 0 || oi >= order.length - 1; pv.title = 'Previous member'; nx.title = 'Next member';
-    nav.append(adBtn('← All members', 'ghost', () => { Route.hash = '#/admin/members'; }), el('span', 'mb-sp'), el('span', 'me-pos', oi >= 0 ? (oi + 1) + ' of ' + order.length : ''), pv, nx); root.appendChild(nav);
+    nav.append(el('span', 'me-pos', oi >= 0 ? 'Member ' + (oi + 1) + ' of ' + order.length : ''), el('span', 'mb-sp'), pv, nx); root.appendChild(nav);
     // the header is the editor for the pictures: what you see is what gets saved
     const card = el('section', 'me-card'), hb = el('div', 'me-banner'), av = el('div', 'me-av'), hn = el('div', 'me-name'), nmT = el('span', null, u.display_name), handleT = el('small', null, '@' + u.handle);
     hn.appendChild(nmT); const vb = verifyBadgeEl(u); if (vb) hn.appendChild(vb);
@@ -3409,25 +3395,25 @@ async function adMembers(pane, selId) {
     colPicker.oninput = () => { S.color = colPicker.value; inCol.value = colPicker.value; syncProfilePreview(); recompute(); };
     inCol.oninput = () => { S.color = inCol.value; if (/^#[0-9a-fA-F]{6}$/.test(inCol.value.trim())) colPicker.value = inCol.value.trim(); syncProfilePreview(); recompute(); };
     const shapeSeg = adSeg([['circle', 'Circle'], ['rounded', 'Rounded'], ['square', 'Square']], S.avatar_shape, v => { S.avatar_shape = v; syncProfilePreview(); recompute(); });
+    shapeSeg.className = 'ad-shapes'; [...shapeSeg.children].forEach(b => b.prepend(el('i', 'sh-' + b.dataset.v)));
     const gStyle = el('div', 'ad-grid'); gStyle.append(adField('Avatar shape', shapeSeg));
     panes.profile.appendChild(secD(adSec('Profile', g1, fBio, gLocWeb, gStyle), 'How this person appears across Drafts. Change the pictures on the header above.'));
 
     const inBadge = el('input', 'ad-in'); inBadge.value = S.badge; inBadge.maxLength = 20; inBadge.placeholder = 'e.g. Mod, VIP'; inBadge.oninput = () => { S.badge = inBadge.value; recompute(); };
     const inAff = el('input', 'ad-in'); inAff.value = S.aff; inAff.placeholder = 'org_handle (optional)'; inAff.oninput = () => { S.aff = inAff.value; recompute(); };
     const g2 = el('div', 'ad-grid'); g2.append(adField('Role / title badge', inBadge), adField('Affiliated with', adAt(inAff)));
-    const sec2 = adSec('Badges & visibility', g2, adField('Verification', adSeg([['none', 'None'], ['blue', 'Blue'], ['gold', 'Gold']], S.vt, v => { S.vt = v; recompute(); })));
-    if (!u.is_admin) sec2.appendChild(adField('Bug tester', adSeg([['no', 'Off'], ['yes', 'Bug tester']], S.bt, v => { S.bt = v; recompute(); }), 'Can use bug tickets, no admin access.'));
-    sec2.appendChild(adField('Visibility', adSeg([['visible', 'Visible'], ['hidden', 'Hidden']], S.hid, v => { S.hid = v; recompute(); }), 'Hidden accounts look like they don’t exist to everyone but admins and the owner.'));
+    const sec2 = adSec('Badges & visibility', g2);
+    sec2.append(el('h5', 'ad-sub', 'Verification'), adRadios([['none', 'None', 'No checkmark.'], ['blue', 'Blue', 'Verified person.', '#1d9bf0'], ['gold', 'Gold', 'Organisation or notable account.', '#f7b500']], S.vt, v => { S.vt = v; recompute(); }));
+    sec2.appendChild(el('h5', 'ad-sub', 'Access'));
+    if (!u.is_admin) sec2.appendChild(adSwitch('Bug tester', 'Can use bug tickets, without admin access.', S.bt === 'yes', v => { S.bt = v ? 'yes' : 'no'; recompute(); }));
+    sec2.appendChild(adSwitch('Hide this account', 'It looks like it doesn’t exist to everyone but admins and the owner.', S.hid === 'hidden', v => { S.hid = v ? 'hidden' : 'visible'; recompute(); }));
     panes.access.appendChild(secD(sec2, 'Verification, titles, tester access and whether the account can be seen.'));
 
     let pReason, pDur, pUnban, pWithdraw, lblReason, taReason, chipsEl, customEl, preview;
     const sec3 = adSec('Moderation');
     if (self) sec3.appendChild(el('div', 'ad-m', 'You can’t warn or ban your own account.'));
     else {
-      const states = adSeg([['good', 'Good standing', '#22c55e'], ['warn', 'Warning', '#fbbf24'], ['review', 'Review', '#a78bfa'], ['ban', 'Ban', '#ef4444']], S.status, v => { S.status = v; syncMod(); recompute(); });
-      states.classList.add('me-states');
-      ['No restrictions.', 'They see your message and must acknowledge it.', 'Restricted while you look into it.', 'Locked out, for a time or for good.'].forEach((d, i) => states.children[i].appendChild(el('small', null, d)));
-      sec3.appendChild(states);
+      sec3.appendChild(adRadios([['good', 'Good standing', 'No restrictions.', '#22c55e'], ['warn', 'Warning', 'They see your message and must acknowledge it.', '#fbbf24'], ['review', 'Review', 'Restricted while you look into it.', '#a78bfa'], ['ban', 'Ban', 'Locked out, for a time or for good.', '#ef4444']], S.status, v => { S.status = v; syncMod(); recompute(); }));
       lblReason = el('label'); taReason = el('textarea', 'ad-in'); taReason.value = S.reason; taReason.maxLength = 500; taReason.oninput = () => { S.reason = taReason.value; recompute(); };
       pReason = el('div', 'ad-f'); pReason.append(lblReason, taReason);
       chipsEl = el('div', 'ad-chips');
@@ -3636,7 +3622,7 @@ async function adReports(pane, quiet) {
   if (error) frag.appendChild(adEmpty('Could not load reports', error.message));
   else {
     const all = data || []; setReportCount(all.filter(r => !r.resolved).length);
-    const bar = el('div', 'ad-chips'); bar.style.marginTop = '0';
+    const bar = el('div', 'ad-chips');
     [['open', 'Open'], ['resolved', 'Resolved']].forEach(([k, l]) => { const c = el('button', 'ad-chip' + (adm.rf === k ? ' on' : ''), l + ' ' + all.filter(r => !!r.resolved === (k === 'resolved')).length); c.type = 'button'; c.onclick = () => { adm.rf = k; adReports(pane, true); }; bar.appendChild(c); });
     frag.appendChild(bar);
     const kind = r => (r.reason || '').split(':')[0];   // group by category, not by each reporter's note
@@ -3645,7 +3631,7 @@ async function adReports(pane, quiet) {
     const older = missing.length ? (await fetchPostsByIds(missing)).data : [];
     if (adm.rr !== 'all' && !reasons.includes(adm.rr)) adm.rr = 'all';
     if (reasons.length > 1) {
-      const rb = el('div', 'ad-chips'); rb.style.marginTop = '0';
+      const rb = el('div', 'ad-pills');
       [['all', 'All reasons'], ...reasons.map(x => [x, x])].forEach(([k, l]) => { const c = el('button', 'ad-chip' + (adm.rr === k ? ' on' : ''), l); c.type = 'button'; c.onclick = () => { adm.rr = k; adReports(pane, true); }; rb.appendChild(c); });
       frag.appendChild(rb);
     }
@@ -3653,9 +3639,16 @@ async function adReports(pane, quiet) {
     if (!rows.length) frag.appendChild(adEmpty(adm.rf === 'open' ? 'All clear' : 'Nothing resolved yet', adm.rf === 'open' ? 'No reports waiting for review.' : ''));
     rows.forEach(r => {
       const post = r.post_id && (posts.find(x => x.id === r.post_id) || older.find(x => x.id === r.post_id)), tp = r.profile_id && profilesById[r.profile_id];
-      const c = el('div', 'ad-card'), h = el('div', 'ad-row'); h.append(adTag(r.post_id ? 'Post' : 'Profile', 'acc'), el('span', 'ad-t', r.reason), el('span', 'ad-m', ago(r.created_at))); c.appendChild(h);
-      c.appendChild(el('div', 'ad-quote', post ? '“' + (post.body || '').slice(0, 220) + '”\n— @' + (post.profiles?.handle || '?') : tp ? '@' + tp.handle + ' (' + tp.display_name + ')' : 'This target is no longer available.'));
-      c.appendChild(el('div', 'ad-m', 'Reported by ' + who(r.reporter_id)));
+      const rep = profilesById[r.reporter_id], c = el('div', 'ad-post'), main = el('div', 'ad-post-b');
+      const av = avatar(rep || { handle: '?', display_name: '?' }); av.onclick = null; c.append(av, main);
+      const h = el('div', 'ad-post-h'); h.append(el('b', null, rep ? rep.display_name : 'Unknown'), el('span', null, who(r.reporter_id) + ' · ' + ago(r.created_at))); main.appendChild(h);
+      main.appendChild(el('div', 'ad-post-sub', 'Reported a ' + (r.post_id ? 'post' : 'profile')));
+      main.appendChild(el('p', 'ad-post-t', r.reason));
+      const q = el('div', 'ad-quote'), subj = post ? profilesById[post.user_id] : tp;
+      if (subj) { const qh = el('div', 'ad-quote-h'), qa = avatar(subj); qa.onclick = null; qh.append(qa, el('b', null, subj.display_name), el('span', null, '@' + subj.handle)); q.appendChild(qh); }
+      q.appendChild(el('div', null, post ? (post.body || '(media)').slice(0, 280) : tp ? tp.bio || 'No bio' : 'This target is no longer available.'));
+      if (post && post.image_url) { const im = el('img', 'ad-img'); im.src = post.image_url; im.alt = ''; q.appendChild(im); }
+      main.appendChild(q);
       const act = el('div', 'ad-act'), target = post ? post.user_id : r.profile_id;
       act.appendChild(adBtn('View', 'ghost', () => { if (post) openPostDetail(post.id); else if (tp) openProfile(tp.handle); }));
       if (target && profilesById[target]) act.appendChild(adBtn('Moderate user', 'ghost', () => openAdmin('members', target)));
@@ -3665,7 +3658,7 @@ async function adReports(pane, quiet) {
         act.append(adBtn('Delete post', 'danger', () => adConfirm('Delete this post?', 'The post is removed for everyone and this report is marked as resolved.', 'Delete post', true,
           async () => { const { error: e1 } = await sb.from('posts').delete().eq('id', post.id); if (e1) throw e1; const { error: e2 } = await sb.from('reports').update({ resolved: true }).eq('id', r.id); if (e2) toast('Post deleted, but the report could not be marked resolved', 'err'); else toast('Post deleted'); load(); adReports(pane, true); })));
       }
-      c.appendChild(act); list.appendChild(c);
+      main.appendChild(act); list.appendChild(c);
     });
   }
   pane.textContent = ''; pane.appendChild(frag); adTabs();
@@ -3694,7 +3687,7 @@ async function adTickets(pane, id) {
       box.textContent = ''; const s = adm.tq.trim().toLowerCase();
       const vis = rows.filter(r => (adm.tf === 'all' || r.status === adm.tf) && (!s || (r.title + ' ' + (r.body || '')).toLowerCase().includes(s)));
       if (!vis.length) return box.appendChild(adEmpty(rows.length ? 'No matching tickets' : 'No tickets yet', rows.length ? 'Try another filter.' : 'Found a bug? Create the first one.'));
-      vis.forEach(r => { const c = el('button', 'ad-card click'); c.type = 'button'; const h = el('div', 'ad-row'); h.append(el('span', 'ad-id', tkId(r.id)), el('span', 'ad-t', r.title), tags(r)); c.append(h, el('div', 'ad-m', who(r.reporter) + ' · ' + ago(r.created_at) + (r.assignee ? ' · assigned to ' + who(r.assignee) : ''))); c.onclick = () => openAdmin('tickets', r.id); box.appendChild(c); });
+      vis.forEach(r => { const c = el('button', 'ad-card click tk-row'); c.dataset.sev = r.severity; c.type = 'button'; const h = el('div', 'ad-row'); h.append(el('span', 'ad-id', tkId(r.id)), el('span', 'ad-t', r.title), tags(r)); c.append(h, el('div', 'ad-m', who(r.reporter) + ' · ' + ago(r.created_at) + (r.assignee ? ' · assigned to ' + who(r.assignee) : ''))); c.onclick = () => openAdmin('tickets', r.id); box.appendChild(c); });
     };
     q.oninput = () => { adm.tq = q.value; draw(); }; pane.append(bar, chips, box); draw();
   }
@@ -3711,13 +3704,15 @@ async function adTickets(pane, id) {
       if (e) { err.textContent = e.message; go.disabled = false; return; }
       toast('Ticket ' + tkId(d.id) + ' created'); refreshTicketCount(); openAdmin('tickets', d.id);
     });
-    const bar = el('div', 'ad-bar'); bar.appendChild(back()); pane.append(bar, adSec('New ticket', adField('Title', t), adField('Severity', sev), adField('Details', b), adField('Screenshot (optional)', file), err, go));
+    pane.append(adSec('New ticket', adField('Title', t), adField('Severity', sev), adField('Details', b), adField('Screenshot (optional)', file), err, go));
   }
   function detail(r) {
-    adm.tid = r.id; const bar = el('div', 'ad-bar'); bar.appendChild(back()); pane.appendChild(bar);
-    const c = el('div', 'ad-card'), h = el('div', 'ad-row'); h.append(el('span', 'ad-id', tkId(r.id)), tags(r));
-    const hd = el('h2', 'ad-title', r.title); c.append(h, hd, el('div', 'ad-m', 'Reported by ' + who(r.reporter) + ' · ' + fmtDT(r.created_at) + (r.assignee ? ' · assigned to ' + who(r.assignee) : '')), el('div', 'ad-quote', r.body || 'No details given.'));
-    if (r.image_url) { const im = el('img', 'ad-img'); im.src = r.image_url; im.onclick = () => window.open(r.image_url, '_blank', 'noopener'); c.appendChild(im); }
+    adm.tid = r.id;
+    const rep = profilesById[r.reporter], c = el('div', 'ad-detail'), h = el('div', 'ad-detail-h'), av = avatar(rep || { handle: '?', display_name: '?' }), nm = el('div'); av.onclick = null;
+    nm.append(el('b', null, rep ? rep.display_name : 'Unknown'), el('small', null, who(r.reporter))); h.append(av, nm, tags(r));
+    c.append(h, el('h2', 'ad-title', r.title), el('p', 'ad-detail-t', r.body || 'No details given.'));
+    if (r.image_url) { const im = el('img', 'ad-img'); im.src = r.image_url; im.alt = 'Screenshot'; im.onclick = () => window.open(r.image_url, '_blank', 'noopener'); c.appendChild(im); }
+    c.appendChild(el('div', 'ad-m', fmtDT(r.created_at) + ' · ' + tkId(r.id) + (r.assignee ? ' · assigned to ' + who(r.assignee) : '')));
     pane.appendChild(c);
     if (me.is_admin) {
       const sel = el('select', 'ad-in'); TK_STATUS.forEach(([v, l]) => { const o = el('option', null, l); o.value = v; o.selected = v === r.status; sel.appendChild(o); });
@@ -3732,10 +3727,10 @@ async function adTickets(pane, id) {
     (async function drawC() {
       const { data: cs } = await sb.from('ticket_comments').select('*').eq('ticket_id', r.id).order('id');
       cm.textContent = ''; cm.appendChild(el('h4', null, 'Comments'));
-      (cs || []).forEach(x => { const w = el('div', 'ad-cm'); w.append(el('b', null, who(x.user_id)), el('span', 'ad-m', ' · ' + ago(x.created_at)), el('div', 'ad-cmt', x.body)); cm.appendChild(w); });
+      (cs || []).forEach(x => { const p = profilesById[x.user_id], w = el('div', 'ad-cm'), av = avatar(p || { handle: '?', display_name: '?' }), t = el('div'), h = el('div', 'ad-post-h'); av.onclick = null; h.append(el('b', null, p ? p.display_name : 'Unknown'), el('span', null, who(x.user_id) + ' · ' + ago(x.created_at))); t.append(h, el('div', 'ad-cmt', x.body)); w.append(av, t); cm.appendChild(w); });
       if (!(cs || []).length) cm.appendChild(el('div', 'ad-m', 'No comments yet.'));
       const ta = el('textarea', 'ad-in'); ta.placeholder = 'Add a comment'; ta.style.marginTop = '12px';
-      const post = adBtn('Comment', '', async () => { const v = ta.value.trim(); if (!v) return; post.disabled = true; const { error: e } = await sb.from('ticket_comments').insert({ ticket_id: r.id, body: v, user_id: me.id }); post.disabled = false; if (e) return toast(e.message, 'err'); drawC(); });
+      const post = adBtn('Reply', '', async () => { const v = ta.value.trim(); if (!v) return; post.disabled = true; const { error: e } = await sb.from('ticket_comments').insert({ ticket_id: r.id, body: v, user_id: me.id }); post.disabled = false; if (e) return toast(e.message, 'err'); drawC(); });
       post.style.marginTop = '8px'; cm.append(ta, post);
     })();
   }
@@ -4022,7 +4017,7 @@ const AUD_GROUPS = [['all', 'All', null], ['mod', 'Moderation', ['ban', 'under_r
   ['acct', 'Accounts', ['profile_edit', 'reset_profile', 'verification', 'bug_tester_on', 'bug_tester_off', 'hidden', 'unhidden']], ['site', 'Site', ['maintenance_on', 'maintenance_off']]];
 async function adActivity(pane) {
   adm.tid = null; adm.af = adm.af || 'all'; pane.textContent = ''; pane.appendChild(adSkel(4));
-  const PAGE = 50, chips = el('div', 'ad-chips'), list = el('div', 'adx-list'), foot = el('div', 'adx-foot'); chips.style.marginTop = '0';
+  const PAGE = 50, chips = el('div', 'ad-chips'), list = el('div', 'adx-list'), foot = el('div', 'adx-foot'); 
   AUD_GROUPS.forEach(([k, l]) => { const c = el('button', 'ad-chip' + (adm.af === k ? ' on' : ''), l); c.type = 'button'; c.onclick = () => { adm.af = k; adActivity(pane); }; chips.appendChild(c); });
   let from = 0;
   const load = async () => {
@@ -4045,10 +4040,12 @@ async function adSite(pane) {
   const msg = el('textarea', 'ad-in'); msg.maxLength = 200; msg.placeholder = 'Optional message, e.g. Back around 22:00.'; msg.value = maint.msg;
   const mb = el('div', 'ad-act');
   const set = async on => { if (await setMaintenance(on, msg.value.trim())) adSite(pane); };
-  if (maint.on) mb.append(adBtn('Save message', 'ghost', () => set(true)), adBtn('Turn off maintenance', '', () => set(false)));
-  else mb.appendChild(adBtn('Turn on maintenance', '', () => adConfirm('Turn on maintenance mode?', 'Everyone except admins will be locked out until you turn it off.', 'Turn on', true, () => set(true))));
-  const m = adSec('Maintenance mode', adTag(maint.on ? 'On' : 'Off', maint.on ? 'warn' : 'ok'), el('p', 'ad-m', 'Everyone except admins sees a maintenance screen. Admins keep full access and see a banner.'), adField('Message shown to users', msg), mb);
-  m.querySelector('p').style.margin = '8px 0 12px';
+  const sw = adSwitch('Maintenance mode', 'Everyone except admins sees a maintenance screen. Admins keep full access and see a banner.', maint.on, v => {
+    sw.querySelector('input').checked = maint.on;   // only moves once the change is saved
+    if (v) adConfirm('Turn on maintenance mode?', 'Everyone except admins will be locked out until you turn it off.', 'Turn on', true, () => set(true)); else set(false);
+  });
+  if (maint.on) mb.appendChild(adBtn('Save message', '', () => set(true)));
+  const m = adSec('Maintenance', sw, adField('Message shown to users', msg), mb);
   const ta = el('textarea', 'ad-in'); ta.maxLength = 300; ta.placeholder = 'e.g. Short downtime tonight at 22:00 for updates.';
   const kind = el('select', 'ad-in'); [['info', 'Info'], ['important', 'Important']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; kind.appendChild(o); });
   const pv = el('div', 'ann-bar adx-pv'), syncPv = () => { const v = ta.value.trim(); pv.className = 'ann-bar adx-pv' + (kind.value === 'important' ? ' important' : '') + (v ? '' : ' empty'); pv.textContent = v || 'Your message appears here'; };
