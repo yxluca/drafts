@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -277,14 +277,14 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
     </div>
     <div class="edit-banner" id="eBannerPreview">
       <div class="ep-bbtns">
-        <label class="edit-cam-pill ep-cam" title="Add banner photo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input id="eBanner" type="file" accept="image/*" hidden></label>
+        <label class="edit-cam-pill ep-cam" title="Add banner photo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5H9L7 7.5H5A2 2 0 0 0 3 9.500V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><circle cx="11.500" cy="13.500" r="3.500"/><path d="M18.500 2.500v6M15.500 5.500h6"/></svg><input id="eBanner" type="file" accept="image/*" hidden></label>
         <button type="button" class="edit-cam-pill ep-cam" id="eBannerClear" title="Remove banner"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
     </div>
     <div class="edit-avatar-wrap">
       <div class="edit-avatar" id="eAvatarPreview"></div>
       <label class="edit-avatar-btn" title="Change photo">
-        <span class="edit-cam-pill" style="width:40px;height:40px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+        <span class="edit-cam-pill" style="width:40px;height:40px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5H9L7 7.5H5A2 2 0 0 0 3 9.500V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><circle cx="11.500" cy="13.500" r="3.500"/><path d="M18.500 2.500v6M15.500 5.500h6"/></svg></span>
         <input id="eFile" type="file" accept="image/*" hidden>
       </label>
     </div>
@@ -311,6 +311,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
