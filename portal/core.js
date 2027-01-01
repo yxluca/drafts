@@ -173,7 +173,14 @@ const calm = () => document.documentElement.hasAttribute('data-nomotion') || mat
 let introTimer;
 function intro() {
   const b = document.body; b.classList.remove('intro'); void b.offsetWidth; b.classList.add('intro');
-  clearTimeout(introTimer); introTimer = setTimeout(() => b.classList.remove('intro'), 1500);
+  clearTimeout(introTimer);
+  // lists that are still loading show skeletons: wait for the real rows, or they would just appear
+  const start = performance.now(); let last = start;
+  const tick = () => {
+    const now = performance.now(); if (document.querySelector('.adx-skel')) last = now;
+    if (now - last > 1500 || now - start > 15000) b.classList.remove('intro'); else introTimer = setTimeout(tick, 100);
+  };
+  tick();
 }
 // the same bounce Drafts gives a pressed button
 addEventListener('click', e => {
