@@ -130,7 +130,7 @@ async function logoutUser() {
 
   me = null; booted = false;
   resetSession();
-  history.replaceState(null, '', location.pathname + location.search);
+  Route.replace('');
   clearInterval(modTick); modSig = '';
   $('banView').classList.add('hide');
   setSignup(false);
@@ -458,7 +458,7 @@ function dmNew() {
     let r;
     if (ids.length === 1 && !name) r = await sb.rpc('dm_start', { other: ids[0] });
     else { if (!name) throw { message: 'Give your group a name' }; r = await sb.rpc('dm_create_group', { p_name: name, p_members: ids }); }
-    if (r.error) throw r.error; await loadDMs(); location.hash = '#/messages/' + r.data;
+    if (r.error) throw r.error; await loadDMs(); Route.hash = '#/messages/' + r.data;
   } });
 }
 function dmRefresh() {
@@ -555,14 +555,14 @@ function dmList(L) {
       if (seat.muted) { const bl = el('span', 'dm-bell'); bl.title = 'Muted'; bl.innerHTML = DM_ICO.bellOff; bot.appendChild(bl); }
       if (u) bot.appendChild(el('i', 'dm-dot', seat.muted ? '' : u > 99 ? '99+' : u));
       b.append(top, bot); r.appendChild(b);
-      r.onclick = () => { location.hash = '#/messages/' + c.id; }; list.appendChild(r);
+      r.onclick = () => { Route.hash = '#/messages/' + c.id; }; list.appendChild(r);
     });
     const have = new Set(dm.convs.filter(c => !c.is_group).map(c => (otherOf(c) || {}).id));
     const sug = s || f !== 'all' ? [] : follows.filter(x => x.follower === me.id).map(x => profilesById[x.followee]).filter(x => x && !have.has(x.id) && !isHiddenUser(x.id)).slice(0, 5);
     if (sug.length) list.appendChild(el('div', 'dm-sh', 'Suggested'));
     sug.forEach(x => {
       const r = el('div', 'dm-row'), b = el('div', 'dm-rb'), go = el('button', 'dm-pill sm', 'Chat'); r.appendChild(avatar(x)); b.append(el('b', '', x.display_name), el('div', 'dm-prev', 'You follow them')); r.append(b, go);
-      go.onclick = async () => { go.disabled = true; const res = await sb.rpc('dm_start', { other: x.id }); if (res.error) { go.disabled = false; return dmErr(res.error); } await loadDMs(); location.hash = '#/messages/' + res.data; };
+      go.onclick = async () => { go.disabled = true; const res = await sb.rpc('dm_start', { other: x.id }); if (res.error) { go.disabled = false; return dmErr(res.error); } await loadDMs(); Route.hash = '#/messages/' + res.data; };
       list.appendChild(r);
     });
     if (!cs.length && !sug.length) list.appendChild(el('div', 'empty', dm.convs.length ? 'No matches.' : 'No messages yet. Tap the compose button to start a chat or a group.'));
@@ -573,7 +573,7 @@ async function renderChat(R) {
   const cid = view.cid, c = dm.convs.find(x => x.id === cid);
   if (!c) { R.appendChild(el('div', 'dm-none', 'Conversation not found.')); return; }
   const hd = el('div', 'dm-ch'), back = el('button', 'dm-round dm-back'), tt = el('div', 'dm-tt'), info = el('button', 'dm-round dm-info');
-  back.title = 'Back'; back.innerHTML = ICONS.arrowLeft; back.onclick = () => { location.hash = '#/messages'; };
+  back.title = 'Back'; back.innerHTML = ICONS.arrowLeft; back.onclick = () => { Route.hash = '#/messages'; };
   dmFillTitle(tt, c); info.title = 'Details'; info.setAttribute('aria-label', 'Details'); info.innerHTML = DM_ICO.info; info.onclick = () => dmInfo(cid);
   hd.append(back, tt, info); const form = el('div', 'dm-form'); dm.list = el('div', 'dm-msgs'); dm.replyTo = null; R.append(hd, dm.list, form);
   dm.titleEl = tt; dm.msgs = []; dm.more = false; dm.ready = null; dm.pend = []; dm.react = {};
@@ -860,7 +860,7 @@ function dmInfo(cid) {
   if (c.is_group) {
     if (owner) { const a = el('button', 'dm-ab', 'Add people'); a.onclick = () => { d.close(); dmPicker({ title: 'Add people', confirm: 'Add', exclude: mem.map(m => m.user_id), onDone: async ids => { const r = await sb.rpc('dm_add_members', { cid, uids: ids }); if (r.error) throw r.error; await loadDMs(); } }); }; box.appendChild(a); }
     const l = el('button', 'dm-ab danger', 'Leave group');
-    l.onclick = async () => { d.close(); if (!await confirmX('Leave this group?', 'You won’t get any more messages from it.', 'Leave', true)) return; const r = await sb.rpc('dm_remove_member', { cid, uid: me.id }); if (r.error) return dmErr(r.error); await loadDMs(); d.close(); location.hash = '#/messages'; };
+    l.onclick = async () => { d.close(); if (!await confirmX('Leave this group?', 'You won’t get any more messages from it.', 'Leave', true)) return; const r = await sb.rpc('dm_remove_member', { cid, uid: me.id }); if (r.error) return dmErr(r.error); await loadDMs(); d.close(); Route.hash = '#/messages'; };
     box.appendChild(l);
   }
   d.showModal();
@@ -888,7 +888,7 @@ function startDMLive() {
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_members' }, pl => {
       const o = pl.old || {}; if (!o.conversation_id || !dm.convs.some(c => c.id === o.conversation_id)) return;   // DELETE events aren't RLS-filtered: ignore other people's chats
       loadDMs().then(() => {
-        if (view.t === 'dm' && view.cid && !dm.convs.some(c => c.id === view.cid)) { toast('You are no longer in this conversation'); location.hash = '#/messages'; }
+        if (view.t === 'dm' && view.cid && !dm.convs.some(c => c.id === view.cid)) { toast('You are no longer in this conversation'); Route.hash = '#/messages'; }
         else dmRefresh();
       });
     })
@@ -941,7 +941,7 @@ function openChangeUsername() {
     const { error } = await sb.rpc('change_username', { new_handle: v });
     if (error) { hint.className = 'uname-hint bad'; hint.textContent = error.message; bt.disabled = false; return; }
     const old = me.handle;
-    if (location.hash.toLowerCase() === '#/profile/' + old.toLowerCase()) history.replaceState(null, '', '#/profile/' + v);
+    if (Route.hash.toLowerCase() === '#/profile/' + old.toLowerCase()) Route.replace('#/profile/' + v);
     c(); toast('Username changed to @' + v);
     boot(me.id);
   }]]);
@@ -1275,7 +1275,7 @@ const canEditPost = p => !getRepostOfId(p) && ((p.user_id === me.id && Date.now(
 async function startDM(userId) {
   const res = await sb.rpc('dm_start', { other: userId });
   if (res.error) return dmErr(res.error);
-  await loadDMs(); location.hash = '#/messages/' + res.data;
+  await loadDMs(); Route.hash = '#/messages/' + res.data;
 }
 
 function startReplyTo(targetPost) {
@@ -1424,7 +1424,7 @@ async function sharePostByDM(url) {
 }
 
 function openShareMenu(anchor, post) {
-  const url = location.href.split('#')[0] + '#/post/' + post.id;
+  const url = Route.full('#/post/' + post.id);
   const items = [['Copy link', () => copyPostLink(post.id), false, X_ICO.link], ['Send via Direct Message', () => sharePostByDM(url), false, X_ICO.mail]];
   if (navigator.share) items.push(['Share post via…', () => navigator.share({ url }).catch(() => {}), false, X_ICO.share]);
   popMenu(anchor, items);
@@ -1874,7 +1874,7 @@ function renderSearch(feed) {
 }
 
 function profileMoreMenu(anchor, u) {
-  const url = location.href.split('#')[0] + '#/profile/' + u.handle;
+  const url = Route.full('#/profile/' + u.handle);
   const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Copied to clipboard'), () => toast('Could not copy the link', 'err'));
   const items = [['Copy link to profile', copy, false, X_ICO.link]];
   if (u.id !== me.id) items.push(
@@ -1935,7 +1935,7 @@ function renderProfile(feed, head) {
   header.appendChild(meta);
 
   const stats = el('div', 'profile-stats');
-  const stat = (n, label, mode) => { const b = el('button', 'stat-link'); b.type = 'button'; b.append(el('strong', null, fmtCount(n)), document.createTextNode(' ' + label)); b.onclick = () => { location.hash = '#/profile/' + u.handle + '/' + mode; }; stats.appendChild(b); };
+  const stat = (n, label, mode) => { const b = el('button', 'stat-link'); b.type = 'button'; b.append(el('strong', null, fmtCount(n)), document.createTextNode(' ' + label)); b.onclick = () => { Route.hash = '#/profile/' + u.handle + '/' + mode; }; stats.appendChild(b); };
   stat(follows.filter(x => x.follower === u.id).length, 'Following', 'following');
   const nf = follows.filter(x => x.followee === u.id).length;
   stat(nf, nf === 1 ? 'Follower' : 'Followers', 'followers');
@@ -1990,7 +1990,7 @@ function renderProfile(feed, head) {
 function renderFollows(feed) {
   const u = view.u, mode = view.mode;
   pageHead(u.display_name, '@' + u.handle);
-  addTabs([['followers', 'Followers'], ['following', 'Following']], mode, k => { location.hash = '#/profile/' + u.handle + '/' + k; });
+  addTabs([['followers', 'Followers'], ['following', 'Following']], mode, k => { Route.hash = '#/profile/' + u.handle + '/' + k; });
   const ids = mode === 'following' ? follows.filter(x => x.follower === u.id).map(x => x.followee) : follows.filter(x => x.followee === u.id).map(x => x.follower);
   const people = ids.map(i => profilesById[i]).filter(x => x && visibleUser(x));
   if (!people.length) { feed.appendChild(mode === 'following' ? emptyBox('Not following anyone', 'Accounts they follow will be listed here.') : emptyBox('Looking for followers?', 'When someone follows this account, they’ll show up here.')); return; }
@@ -2047,7 +2047,7 @@ function render(animate = true) {
     pageHead('Home', '', false);
     addTabs([['all', 'For you'], ['following', 'Following']], view.t, k => {
       if (view.t === k) { revealNew(); return; }
-      localStorage.setItem('drafts_home_tab', k); pendingNew.clear(); view = { t: k }; location.hash = k === 'all' ? '' : '#/following'; render();
+      localStorage.setItem('drafts_home_tab', k); pendingNew.clear(); view = { t: k }; Route.hash = k === 'all' ? '' : '#/following'; render();
     });
     renderHome(feed);
   } else if (view.t === 'explore' || view.t === 'search') {
@@ -2122,10 +2122,10 @@ function render(animate = true) {
 
 // remember where each page was scrolled, so Back returns you to the same spot
 const navStack = [], scrollMem = new Map();
-let curHash = location.hash;
-addEventListener('scroll', () => { if (location.hash === curHash) scrollMem.set(curHash, scrollY); }, { passive: true });
+let curHash = Route.hash;
+addEventListener('scroll', () => { if (Route.hash === curHash) scrollMem.set(curHash, scrollY); }, { passive: true });
 function trackRoute() {
-  const h = location.hash;
+  const h = Route.hash;
   if (navStack.length > 1 && navStack[navStack.length - 2] === h) { navStack.pop(); curHash = h; return scrollMem.get(h) || 0; }
   if (navStack[navStack.length - 1] === h) { curHash = h; return null; }
   navStack.push(h); curHash = h; return 0;
@@ -2138,13 +2138,13 @@ function goHome() {
   pendingNew.clear();
   view = { t: tt };
   setNav('navHome');
-  location.hash = tt === 'following' ? '#/following' : '';
+  Route.hash = tt === 'following' ? '#/following' : '';
   render();
   if (again) { window.scrollTo({ top: 0, behavior: 'smooth' }); load(); }
 }
 function openMyProfile() { openProfile(me.handle); }
 function setNav(id) { document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.id === id)); }
-function go(h) { if (location.hash === h) handleRoute(); else location.hash = h; }
+function go(h) { if (Route.hash === h) handleRoute(); else Route.hash = h; }
 function openTag(tag) { go('#/tag/' + encodeURIComponent(tag.replace(/^#/, ''))); }
 function openSearch(q) { q = q.trim(); if (!q) return; searchTab = 'top'; searched.delete(q.toLowerCase()); go('#/search/' + encodeURIComponent(q)); }
 function openExplore() {
@@ -2156,7 +2156,7 @@ function openPostDetail(postId) { detailSubView = 'replies'; go('#/post/' + post
 
 async function handleRoute() {
   if (!me || !booted) return;   // signed out or locked out: nothing to draw
-  const hash = location.hash.slice(1);
+  const hash = Route.hash.slice(1);
   const restore = trackRoute();
   const settle = () => { if (restore !== null) window.scrollTo(0, restore); };
   if (adminRoute(hash)) { shownPage = ''; return; }
@@ -2188,7 +2188,7 @@ async function handleRoute() {
     const [handle, mode] = hash.slice(9).toLowerCase().split('/');
     let data = null;
     try { const r = await sb.from('profiles').select('*').ilike('handle', handle.replace(/[\\%_]/g, '\\$&')).maybeSingle(); data = r.data; } catch (e) {}
-    if (!me || location.hash.slice(1) !== hash) return;   // moved on while the profile was loading
+    if (!me || Route.hash.slice(1) !== hash) return;   // moved on while the profile was loading
     if (data && !(data.is_hidden && !me.is_admin && data.id !== me.id)) {
       setNav(data.id === me.id ? 'navProfile' : '');
       view = mode === 'followers' || mode === 'following' ? { t: 'follows', u: data, mode } : { t: 'user', u: data };
@@ -2199,7 +2199,7 @@ async function handleRoute() {
   }
   setNav('navHome');
   if (hash === '/following') { view = { t: 'following' }; render(); return settle(); }
-  if (hash === '' && localStorage.getItem('drafts_home_tab') === 'following') { history.replaceState(null, '', '#/following'); curHash = location.hash; navStack[navStack.length - 1] = curHash; view = { t: 'following' }; render(); return settle(); }
+  if (hash === '' && localStorage.getItem('drafts_home_tab') === 'following') { Route.replace('#/following'); curHash = Route.hash; navStack[navStack.length - 1] = curHash; view = { t: 'following' }; render(); return settle(); }
   view = { t: 'all' };
   render();
   settle();
@@ -2216,7 +2216,7 @@ function openDrawer() {
   const name = el('b', null, me.display_name); const vb = verifyBadgeEl(me); if (vb) name.appendChild(vb);
   const stats = el('div', 'profile-stats');
   [['Following', follows.filter(x => x.follower === me.id).length, 'following'], ['Followers', follows.filter(x => x.followee === me.id).length, 'followers']].forEach(([l, n, m]) => {
-    const b = el('button', 'stat-link'); b.append(el('strong', null, n), document.createTextNode(' ' + l)); b.onclick = () => { close(); location.hash = '#/profile/' + me.handle + '/' + m; }; stats.appendChild(b);
+    const b = el('button', 'stat-link'); b.append(el('strong', null, n), document.createTextNode(' ' + l)); b.onclick = () => { close(); Route.hash = '#/profile/' + me.handle + '/' + m; }; stats.appendChild(b);
   });
   d.append(av, name, el('small', null, '@' + me.handle), stats);
   const item = (icon, label, fn) => { const b = el('button', 'dr-item'); const i = el('span'); i.innerHTML = icon; b.append(i, el('span', null, label)); b.onclick = () => { close(); fn(); }; d.appendChild(b); };
@@ -2545,7 +2545,7 @@ function openDeleteAccount() {
     bt.disabled = true;
     const { error } = await sb.rpc('delete_my_account');
     if (error) { err.textContent = error.message; bt.disabled = false; return; }
-    forgetAccount(me.id); await sb.auth.signOut(); location.hash = ''; location.reload();
+    forgetAccount(me.id); await sb.auth.signOut(); Route.hash = ''; location.reload();
   }]]);
 }
 function attachMentions(ta) {
@@ -2623,10 +2623,10 @@ async function toggleBookmark(id) {
   render(false);
 }
 function openBookmarks() {
-  if (location.hash === '#/bookmarks') handleRoute(); else location.hash = '#/bookmarks';
+  if (Route.hash === '#/bookmarks') handleRoute(); else Route.hash = '#/bookmarks';
 }
 function copyPostLink(id) {
-  const url = location.href.split('#')[0] + '#/post/' + id;
+  const url = Route.full('#/post/' + id);
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link copied'), () => toast('Couldn’t copy the link', 'err'));
 }
 
@@ -2814,17 +2814,17 @@ function openAdminPostEditor(post, onSaved) {
   setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 0);
 }
 
-function openAdmin(tab = 'overview', id = '') { location.hash = '#/admin/' + tab + (id ? '/' + id : ''); }
+function openAdmin(tab = 'overview', id = '') { Route.hash = '#/admin/' + tab + (id ? '/' + id : ''); }
 function adminHide() {
   if (!admOn) return;
   admOn = false; admHook = null; adm.select = null;
   document.body.classList.remove('on-admin');
   $('admBtn').classList.remove('active');
-  if (!location.hash) $('navHome').classList.add('active');
+  if (!Route.hash) $('navHome').classList.add('active');
 }
 function adminRoute(hash) {
   if (!hash.startsWith('/admin')) { adminHide(); return false; }
-  if (!isStaff()) { location.hash = ''; return true; }
+  if (!isStaff()) { Route.hash = ''; return true; }
   const [, , tab, id] = hash.split('/');
   showAdmin(me.is_admin ? (ADM_TABS.some(t => t[0] === tab) ? tab : 'overview') : 'tickets', id || '');
   return true;
@@ -2995,7 +2995,7 @@ async function adMembers(pane, selId) {
     [['Member', ''], ['Status', ''], ['Posts', 'c-posts num'], ['Followers', 'c-fol num'], ['Joined', 'c-join']].forEach(([l, c]) => { const th = el('th', c, l); th.scope = 'col'; hr.appendChild(th); });
     hd.appendChild(hr);
     arr.forEach(u => {
-      const tr = el('tr', 'adx-trow'), go = () => { location.hash = '#/admin/members/' + u.id; }; tr.tabIndex = 0; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
+      const tr = el('tr', 'adx-trow'), go = () => { Route.hash = '#/admin/members/' + u.id; }; tr.tabIndex = 0; tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
       const c1 = el('td', 'adx-who'), av = avatar(u); av.onclick = null; const tx = el('div', 'adx-who-t'), nm = el('div', 'adx-who-n'); nm.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
       tx.append(nm, el('small', null, '@' + u.handle)); c1.append(av, tx);
       const c2 = el('td'), tg = statusOf(u); c2.appendChild(tg ? adTag(tg[0], tg[1]) : el('span', 'ad-st', 'Active'));
@@ -3021,7 +3021,7 @@ async function adMembers(pane, selId) {
       const bn = el('div', 'mb-card-b'); if (u.banner_url) bn.style.backgroundImage = `url("${u.banner_url}")`; else bn.style.background = 'linear-gradient(135deg, ' + (u.color || '#38bdf8') + '66, rgba(var(--accent-rgb), .08))';
       const av = avatar(u); av.onclick = null; const nm = el('div', 'mb-card-n'); nm.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) nm.appendChild(vb);
       const ft = el('div', 'mb-card-f'); ft.append(el('span', null, postN(u) + ' posts'), el('span', null, follows.filter(x => x.followee === u.id).length + ' followers')); const tg = statusOf(u); if (tg) ft.appendChild(adTag(tg[0], tg[1]));
-      c.append(bn, av, nm, el('small', null, '@' + u.handle), ft); c.onclick = () => { location.hash = '#/admin/members/' + u.id; }; grid.appendChild(c);
+      c.append(bn, av, nm, el('small', null, '@' + u.handle), ft); c.onclick = () => { Route.hash = '#/admin/members/' + u.id; }; grid.appendChild(c);
     });
   }
   adm.select = id => { cur = id || ''; const has = !!cur && users.some(x => x.id === cur); listV.classList.toggle('hide', has); ed.classList.toggle('hide', !has); if (has) { form(cur); window.scrollTo(0, 0); } else draw(); };
@@ -3037,9 +3037,9 @@ async function adMembers(pane, selId) {
     const root = el('div', 'ad-ed ed2'), nav = el('div', 'mb-nav'), oi = order.indexOf(u.id);
     const grid = el('div', 'ed2-grid'), rail = el('aside', 'ed2-rail'), main = el('div', 'ed2-main');
     const secD = (sec, d) => { sec.children[0].after(el('p', 'ed2-desc', d)); return sec; };
-    const go = d => { const t = order[oi + d]; if (t) location.hash = '#/admin/members/' + t; };
+    const go = d => { const t = order[oi + d]; if (t) Route.hash = '#/admin/members/' + t; };
     const pv = adBtn('‹', 'ghost', () => go(-1)), nx = adBtn('›', 'ghost', () => go(1)); pv.disabled = oi <= 0; nx.disabled = oi < 0 || oi >= order.length - 1; pv.title = 'Previous member'; nx.title = 'Next member';
-    nav.append(adBtn('← All members', 'ghost', () => { location.hash = '#/admin/members'; }), el('span', 'mb-sp'), pv, nx); root.appendChild(nav);
+    nav.append(adBtn('← All members', 'ghost', () => { Route.hash = '#/admin/members'; }), el('span', 'mb-sp'), pv, nx); root.appendChild(nav);
     const hero = el('div', 'ad-hero'), av = avatar(u); av.onclick = null;
     const hn = el('div', 'ad-hero-n'); hn.appendChild(el('span', null, u.display_name)); const vb = verifyBadgeEl(u); if (vb) hn.appendChild(vb);
     const tags = el('div', 'ad-tags');
@@ -3580,7 +3580,7 @@ async function adMembers(pane, selId) {
     const bar = el('div', 'ad-save'), dirty = el('span', 'ad-m', 'No changes'), discard = adBtn('Reset', 'ghost', () => form(u.id)), cancel = adBtn('Cancel', 'ghost', () => leave()), save = adBtn('Save changes');
     const errBox = el('div', 'ed2-err hide'); errBox.setAttribute('role', 'alert'); dirty.setAttribute('aria-live', 'polite'); discard.title = 'Revert every field to the saved values';
     dirty.style.marginRight = 'auto'; bar.append(dirty, discard, cancel, save); root.append(errBox, bar);
-    function leave() { const { p } = buildPatch(); if (!Object.keys(p).length) { location.hash = '#/admin/members'; return; } adConfirm('Discard unsaved changes?', 'Your edits to @' + u.handle + ' have not been saved.', 'Discard', true, () => { location.hash = '#/admin/members'; }); }
+    function leave() { const { p } = buildPatch(); if (!Object.keys(p).length) { Route.hash = '#/admin/members'; return; } adConfirm('Discard unsaved changes?', 'Your edits to @' + u.handle + ' have not been saved.', 'Discard', true, () => { Route.hash = '#/admin/members'; }); }
     function busy(on) { root.classList.toggle('busy', on); save.classList.toggle('loading', on); if (on) { save.textContent = 'Saving…'; save.disabled = discard.disabled = cancel.disabled = true; } else { cancel.disabled = false; syncProfilePreview(); recompute(); } }
     function fail(m) { toast(m, 'err'); errBox.textContent = m; errBox.classList.remove('hide'); busy(false); }
 
@@ -4252,7 +4252,7 @@ function renderNotifs(feed, tabs, topbar) {
     const post = n.p && posts.find(x => x.id === n.p.id);
     if (post && (post.body || post.image_url)) b.appendChild(el('div', 'nt-snip', post.body || 'Photo'));
     r.append(ic, b);
-    r.onclick = () => { if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) location.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
+    r.onclick = () => { if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) Route.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
     feed.appendChild(r);
   });
   ntMark(); if (srvNotifOk && srvNotifs.some(r => !r.read_at)) sb.rpc('mark_notifications_read').then(() => loadNotifs()); updateNotifBadge();
@@ -4418,7 +4418,7 @@ async function openInstall() {
   let ok = false, msg = '';
   try {
     const link = document.querySelector('link[rel="manifest"]');
-    const u = new URL(link.getAttribute('href'), location.href);
+    const u = new URL(link.getAttribute('href'), document.baseURI);
     const r = await fetch(u, { cache: 'no-store' });
     if (!r.ok) throw new Error('manifest.json not found (HTTP ' + r.status + ')');
     const m = await r.json(), miss = [];
@@ -4548,7 +4548,7 @@ var pill=document.getElementById('mePill');pill&&new MutationObserver(function()
 window.__more=function(a){popMenu(a,[['Settings and privacy',openSettings,false,X_ICO.gear],['Display',function(){openSettings();setSettingsTab('appearance')},false,X_ICO.palette],['Muted and blocked',openBlocked,false,X_ICO.block],['Install app',openInstall,false,X_ICO.install]])};
 window.__acm=function(a){var all=L(),rows=[];
  Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<span>'+e(x.p.display_name)+(cur?' \u2713':'')+'</span><small>@'+e(x.p.handle)+'</small>',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
- rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});location.hash='';location.reload()})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
+ rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});Route.hash='';location.reload()})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
  show(a,rows)};
 })();
 ;

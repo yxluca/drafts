@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-router="blog">
 <head>
 <meta charset="utf-8">
+<script src="../router.js"></script>
 <title>Drafts Dev Blog</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
@@ -404,7 +405,7 @@ function viewPost(slug) {
   if (heads.length < 3) document.querySelector('.reading').classList.add('solo');
   else {
     toc.innerHTML = '<div class="label">On this page</div>' + heads.map(h => `<button type="button">${esc(h.textContent)}</button>`).join('');
-    // buttons, not links: the address hash is what picks the page
+    // buttons, not links: the address is what picks the page
     toc.querySelectorAll('button').forEach((b, i) => b.onclick = () => heads[i].scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }));
   }
   $('copyBtn').onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => toast('Link copied'), () => toast('Copy the address bar instead')); };
@@ -451,13 +452,13 @@ function viewEdit(slug) {
     else { row.slug = slugify(row.title) + '-' + Math.random().toString(36).slice(2, 6); res = await sb.from('blog_posts').insert(row).select().single(); }
     $('fSave').disabled = false;
     if (res.error) { toast(res.error.message); return; }
-    toast(p ? 'Saved' : 'Published'); await load(); location.hash = '#/p/' + res.data.slug;
+    toast(p ? 'Saved' : 'Published'); await load(); Route.hash = '#/p/' + res.data.slug;
   };
   if (p) $('fDel').onclick = async () => {
     if ($('fDel').dataset.sure !== '1') { $('fDel').dataset.sure = '1'; $('fDel').textContent = 'Click again to delete'; return; }
     const { error } = await sb.from('blog_posts').delete().eq('id', p.id);
     if (error) { toast(error.message); return; }
-    toast('Deleted'); await load(); location.hash = '#/';
+    toast('Deleted'); await load(); Route.hash = '#/';
   };
 }
 
@@ -470,9 +471,9 @@ addEventListener('scroll', spy, { passive: true });
 function progress() { const p = document.querySelector('.prose'), r = p && p.getBoundingClientRect(); $('progress').style.transform = `scaleX(${r ? Math.min(1, Math.max(0, (innerHeight - r.top) / r.height)) : 0})`; }
 addEventListener('scroll', progress, { passive: true });
 addEventListener('click', e => { const b = e.target.closest('button, .btn'); if (b && !b.disabled && !still.matches) b.animate([{ scale: 1 }, { scale: .9, offset: .3 }, { scale: 1.04, offset: .65 }, { scale: 1 }], { duration: 360, easing: 'ease-out' }); }, true);
-const onList = () => !/^#\/(p|new|edit)(\/|$)/.test(location.hash);
+const onList = () => !/^#\/(p|new|edit)(\/|$)/.test(Route.hash);
 function route() {
-  const [a, b] = location.hash.replace(/^#\/?/, '').split('/'), list = onList();
+  const [a, b] = Route.hash.replace(/^#\/?/, '').split('/'), list = onList();
   filter = a === 'c' && KINDS[b] ? b : 'all';
   document.querySelectorAll('#nav a[data-f]').forEach(l => l.classList.toggle('on', list && l.dataset.f === filter));
   $('top').classList.toggle('hide', !list);
@@ -484,8 +485,8 @@ function route() {
 }
 $('nav').innerHTML = [['all', 'Latest', '#/'], ...Object.entries(KINDS).map(([k, v]) => [k, v + 's', '#/c/' + k])].map(([k, v, h]) => `<a data-f="${k}" href="${h}">${v}</a>`).join('') + '<a class="ext" href="../">Back to Drafts</a>';
 $('year').textContent = new Date().getFullYear();
-$('q').oninput = () => { q = $('q').value; if (onList()) { document.querySelector('main').classList.remove('anim'); viewList(); } else location.hash = '#/'; };
-addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!onList()) location.hash = '#/'; $('top').classList.remove('hide'); $('q').focus(); } });
+$('q').oninput = () => { q = $('q').value; if (onList()) { document.querySelector('main').classList.remove('anim'); viewList(); } else Route.hash = '#/'; };
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!onList()) Route.hash = '#/'; $('top').classList.remove('hide'); $('q').focus(); } });
 $('me').onclick = async e => {
   if (e.target.id === 'outBtn') { await sb.auth.signOut(); toast('Signed out'); }
   else if (e.target.id === 'inBtn') { $('lErr').textContent = ''; $('dlg').showModal(); $('lEmail').focus(); }
@@ -493,7 +494,7 @@ $('me').onclick = async e => {
 window.addEventListener('hashchange', route);
 
 /* auth (same login as Drafts: email or username) */
-$('newBtn').onclick = () => { location.hash = '#/new'; };
+$('newBtn').onclick = () => { Route.hash = '#/new'; };
 $('lCancel').onclick = () => $('dlg').close();
 $('lGo').onclick = async () => {
   const id = $('lEmail').value.trim(), pw = $('lPass').value; let email = id; $('lErr').textContent = '';

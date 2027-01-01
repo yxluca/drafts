@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drafts</title>
+<style>body{background:#000}</style>
+<script>
+// GitHub Pages shows this for any address without a file: hand the path to the app (or the blog)
+(function () {
+  var p = location.pathname, dir = /\.github\.io$/.test(location.hostname) ? '/' + p.split('/')[1] + '/' : '/';
+  var rest = p.slice(dir.length);
+  if (rest.indexOf('blog/') === 0) { dir += 'blog/'; rest = rest.slice(5); }
+  location.replace(dir + (rest ? '?p=' + encodeURIComponent(rest) : '') + location.hash);
+})();
+</script>
+</head>
+<body></body>
+</html>
