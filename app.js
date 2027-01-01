@@ -1467,7 +1467,9 @@ function actionBar(shown, author, focused) {
     const b = el('button', 'act ' + cls); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + (n ? ', ' + n : ''));
     const i = el('span', 'act-i'); i.innerHTML = icon; b.appendChild(i);
     if (n !== null) b.appendChild(el('span', 'act-n', n ? fmtCount(n) : ''));
-    b.onclick = e => { e.stopPropagation(); fn(b); };
+    const pk = shown.id + ' ' + cls.split(' ')[0];
+    if (lastPop.k === pk && Date.now() - lastPop.t < 500) i.firstElementChild?.classList.add('pop');
+    b.onclick = e => { e.stopPropagation(); lastPop = { k: pk, t: Date.now() }; fn(b); };
     return b;
   };
   bar.append(
@@ -1746,7 +1748,8 @@ function renderPostDetail(feed) {
 
 let quickDraft = { id: null, text: '', file: null, focus: false };
 let liveRendered = false;
-let shownPage = '';
+let shownPage = '', shownAt = 0;
+let lastPop = { k: '', t: 0 };   // the action icon just pressed, so the redraw can pop it
 let searchTab = 'top', detailKey = '';
 const searched = new Set();
 
@@ -1828,7 +1831,7 @@ function suggestedPeople(limit) {
 function renderExplore(feed) {
   const trends = trendRowsNow(), who = suggestedPeople(5);
   if (trends.length) { feed.appendChild(el('h2', 'sec-h', 'Trends for you')); trends.forEach((t, i) => feed.appendChild(trendItem(t, i))); }
-  if (who.length) { feed.appendChild(el('h2', 'sec-h', 'Who to follow')); who.forEach(u => feed.appendChild(personRow(u, true))); }
+  if (who.length) { const w = el('div', 'who-sec'); w.appendChild(el('h2', 'sec-h', 'Who to follow')); who.forEach(u => w.appendChild(personRow(u, true))); feed.appendChild(w); }
   const recent = posts.filter(p => !p.parent_id && !getRepostOfId(p) && p.user_id !== me.id).slice(0, 10);
   if (recent.length) { feed.appendChild(el('h2', 'sec-h', 'Latest posts')); recent.forEach(p => feed.appendChild(postEl(p))); }
   if (!trends.length && !who.length && !recent.length) feed.appendChild(emptyBox('Nothing to explore yet'));
@@ -2014,7 +2017,18 @@ function render(animate = true) {
   }
   const feed = $('feed'), tabs = $('tabs'), head = $('head'), topbar = $('topbar');
   const isHome = view.t === 'all' || view.t === 'following';
-  shownPage = [view.t, view.u?.id, view.postId].join('|');
+  const page = [view.t, view.u?.id, view.postId, view.q, view.t === 'user' ? profileTab : '', view.t === 'post' ? detailSubView : '', view.t === 'search' ? searchTab : '', view.t === 'notifs' ? notifTab : ''].join('|');
+  // only a real page change animates; 80ms covers the click + hashchange double render
+  const wasHome = /^(all|following)\|/.test(shownPage || '');
+  if (animate) {
+    if (page !== shownPage) {
+      shownPage = page; shownAt = Date.now();
+      document.body.classList.toggle('intro-head', !wasHome);
+    } else if (Date.now() - shownAt > 80) animate = false;
+  }
+  if (!animate) document.body.classList.remove('intro-head');
+  feed.classList.remove('stagger');
+  if (animate) { void feed.offsetWidth; feed.classList.add('stagger'); }
   document.body.dataset.view = view.t;
   if (view.t !== 'search' && document.activeElement !== $('searchInput')) $('searchInput').value = '';
   document.body.classList.toggle('on-dm', view.t === 'dm'); document.body.classList.toggle('dm-chat', view.t === 'dm' && !!view.cid);
@@ -4538,6 +4552,9 @@ window.__acm=function(a){var all=L(),rows=[];
  show(a,rows)};
 })();
 ;
+// page-change slide for the main column and the admin page
+addEventListener('hashchange', () => ['.main', '#adminPage'].forEach(q => { const n = document.querySelector(q); if (!n) return; n.classList.remove('pg'); void n.offsetWidth; n.classList.add('pg'); }));
+
 // ===== v16 additions: edit post, alt text, muted words, server notifications, trending, data export =====
 function altInput(id, afterEl, hasFile) {
   let i = $(id);
@@ -4892,7 +4909,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && me
     last = { x, group };
     const off = document.documentElement.hasAttribute('data-nomotion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!move || off || now - move.start >= 320) return;
-    const a = on.animate([{ translate: move.dx + 'px 0' }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::after' });
+    const a = (on.firstElementChild || on).animate([{ translate: move.dx + 'px 0' }, { translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::after' });
     a.currentTime = now - move.start;   // a second render mid-slide carries on instead of restarting
   }).observe(tabs, { childList: true });
 })();
