@@ -2378,3 +2378,22 @@ html[data-accent^="g-"] .tabs button.active span::after,html[data-accent^="g-"] 
 .mk .mk-list em{width:16%;height:8px;border-radius:999px}
 .mk .mk-list em.a{background:var(--accent)}.mk .mk-list em.b{background:#f59e0b}.mk .mk-list em.c{background:#10b981}
 @media(max-width:560px){.hub-grid,.hub-grid.one{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Saved drafts ===== */
+.drafts-open{margin-left:auto;padding:6px 14px;border-radius:999px;color:var(--accent);font-weight:700;font-size:14px}
+.drafts-open:hover{background:rgba(var(--accent-rgb),.12)}
+.drafts-open.hide{display:none}
+dialog#draftsD{margin:auto;width:min(560px,calc(100vw - 24px));max-height:min(640px,85dvh);overflow:hidden}
+dialog#draftsD[open]{display:flex;flex-direction:column}
+.dr-head{display:flex;align-items:center;gap:16px;min-height:53px;padding:0 12px}
+.dr-head strong{font-size:20px;font-weight:800}
+.dr-list{overflow-y:auto}
+.dr-item{display:flex;align-items:center;border-top:1px solid var(--border)}
+.dr-item:hover{background:var(--hover)}
+.dr-pick{flex:1;min-width:0;padding:14px 16px;text-align:left;color:var(--text)}
+.dr-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+.dr-pick small{display:block;margin-top:4px;color:var(--muted);font-size:13px}
+.dr-del{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-right:10px;border-radius:50%;color:var(--muted)}
+.dr-del:hover{background:rgba(244,33,46,.12);color:#f4212e}
+.dr-del svg{width:18px;height:18px}
+.dr-empty{padding:40px 24px;text-align:center;color:var(--muted)}
