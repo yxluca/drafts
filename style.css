@@ -1827,6 +1827,9 @@ body:is([data-view="all"],[data-view="following"]) .tabs{top:0}
 .cx-tool .ico{width:20px;height:20px}
 .cx-emo-wrap{position:relative;display:inline-flex}
 .cx-emo-wrap .dm-emoji{left:0;right:auto;top:calc(100% + 4px);bottom:auto;width:min(340px,calc(100vw - 88px))}
+/* open picker sits above the posts below; on phones it hangs from the composer column so it stays on screen */
+.composer:has(.dm-emoji:not(.hide)){position:relative;z-index:10}
+@media (max-width:600px){.cx{position:relative}.cx-emo-wrap{position:static}.cx-emo-wrap .dm-emoji{width:min(340px,100%)}}
 .cx-right{display:flex;align-items:center;gap:12px}
 .cx-count{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .cx-count svg{width:22px;height:22px;transform:rotate(-90deg)}
@@ -2051,6 +2054,7 @@ body[data-view="explore"] #trendBox{display:none}
 #composeModal{align-items:flex-start;padding-top:5vh}
 .modal.compose{overflow:visible;max-height:90dvh}
 .modal.compose .modal-body{overflow-y:auto;padding-bottom:4px}
+.modal.compose .modal-body:has(.dm-emoji:not(.hide)){min-height:min(460px,75dvh)}   /* room for the emoji picker, which the scrolling body would otherwise cut off */
 .composer.in-modal{padding:0;border:0}
 .composer.in-modal textarea{min-height:110px}
 .composer.in-modal .cx-bar{border-top-color:var(--border)}
