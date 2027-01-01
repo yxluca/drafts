@@ -22,7 +22,6 @@ const ICONS = {
   calendar: `<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
   arrowLeft: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`
 };
-const ACCENTS = [['blue','Blue','#38bdf8'],['ocean','Ocean','#0284c7'],['cyan','Cyan','#06b6d4'],['teal','Teal','#14b8a6'],['emerald','Emerald','#10b981'],['green','Green','#22c55e'],['lime','Lime','#84cc16'],['yellow','Yellow','#eab308'],['amber','Amber','#f59e0b'],['orange','Orange','#f97316'],['coral','Coral','#ff6b57'],['red','Red','#ef4444'],['rose','Rose','#f43f5e'],['pink','Pink','#ec4899'],['fuchsia','Fuchsia','#d946ef'],['purple','Purple','#a855f7'],['violet','Violet','#8b5cf6'],['indigo','Indigo','#6366f1'],['slate','Slate','#94a3b8'],['sand','Sand','#c08a5b']];
 function getVerifyType(p) {
   if (!p) return 'none';
   if (['gold', 'blue', 'dev'].includes(p.verify_type)) return p.verify_type;
@@ -167,3 +166,30 @@ function watchAccess(allowed, what) {
   }, 20000);
   sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT' || (s && s.user.id !== me.id)) setTimeout(() => location.reload(), 0); });
 }
+
+// ===== motion =====
+const calm = () => document.documentElement.hasAttribute('data-nomotion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+// body.intro plays the entrance animations once; live refreshes happen without it, so nothing replays by itself
+let introTimer;
+function intro() {
+  const b = document.body; b.classList.remove('intro'); void b.offsetWidth; b.classList.add('intro');
+  clearTimeout(introTimer); introTimer = setTimeout(() => b.classList.remove('intro'), 1500);
+}
+// the same bounce Drafts gives a pressed button
+addEventListener('click', e => {
+  const b = e.target.closest('button, .btn, [role=button], .tp-row, .adx-item');
+  if (!b || b.disabled || !b.animate || calm()) return;
+  const low = b.offsetWidth > 240 ? .98 : .9;
+  b.animate([{ scale: 1 }, { scale: low, offset: .3 }, { scale: Math.min(2 - low, 1.04), offset: .65 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
+}, true);
+// the tab underline slides from the old tab to the new one
+addEventListener('click', e => {
+  const b = e.target.closest('.tp-tabs button, .ad-chip, .me-nav button'); if (!b || calm()) return;
+  const strip = b.parentElement, name = strip.classList[0], old = strip.querySelector('.on'); if (!old) return;
+  const from = old.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    const on = (strip.isConnected ? strip : document.querySelector('.' + name))?.querySelector('.on'); if (!on) return;
+    const to = on.getBoundingClientRect(), dx = from.left + from.width / 2 - to.left - to.width / 2;
+    if (dx) on.animate([{ translate: dx + 'px 0' }, { translate: '0 0' }], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::after' });
+  });
+}, true);

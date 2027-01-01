@@ -29,8 +29,9 @@ input.tp-in[type=file]{padding:9px 14px}
 .tp-in:focus{outline:0;border-color:var(--accent)}
 select.tp-in option{background:var(--bg);color:var(--text)}
 .tp-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border)}
-.tp-tabs button{display:flex;gap:8px;align-items:center;padding:10px 14px 12px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700;white-space:nowrap;border-radius:0;cursor:pointer}
-.tp-tabs button.on{border-bottom-color:var(--accent);color:var(--text)}
+.tp-tabs button{position:relative;display:flex;gap:8px;align-items:center;padding:10px 14px 12px;color:var(--muted);font-weight:700;white-space:nowrap;border-radius:0;cursor:pointer}
+.tp-tabs button.on{color:var(--text)}
+.tp-tabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:999px;background:var(--accent-grad)}
 .tp-tabs i{font-style:normal;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--hover)}
 .tp-tools{display:flex;gap:10px;margin:16px 0}
 .tp-tools input{flex:1;min-width:0}
@@ -84,4 +85,40 @@ select.tp-in option{background:var(--bg);color:var(--text)}
   .tp-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
   .tp-row-main{grid-column:1 / -1}
   .tp-row-who{display:none}
+}
+
+/* ===== motion ===== */
+body.boot .tp-top .tp-wrap>*{animation:ptDrop .55s var(--m-out) backwards}
+body.boot .tp-top .tp-wrap>:nth-child(2){animation-delay:.07s}
+body.boot .tp-top .tp-wrap>:nth-child(3){animation-delay:.14s}
+body.intro :is(.tp-head,.tp-title,.tp-back){animation:ptDrop .5s var(--m-out) backwards}
+body.intro :is(.tp-tabs,.tp-tools){animation:ptDrop .5s .08s var(--m-out) backwards}
+body.intro :is(.tp-list,.tp-form,.tp-side){animation:ptRise .6s .1s var(--m-spring) backwards}
+body.intro :is(.tp-row,.tp-msg){animation:ptSlide .55s var(--m-spring) backwards}
+body.intro :is(.tp-row,.tp-msg):nth-child(2){animation-delay:0.12s}
+body.intro :is(.tp-row,.tp-msg):nth-child(3){animation-delay:0.18s}
+body.intro :is(.tp-row,.tp-msg):nth-child(4){animation-delay:0.24s}
+body.intro :is(.tp-row,.tp-msg):nth-child(5){animation-delay:0.30s}
+body.intro :is(.tp-row,.tp-msg):nth-child(6){animation-delay:0.36s}
+body.intro :is(.tp-row,.tp-msg):nth-child(7){animation-delay:0.42s}
+body.intro :is(.tp-row,.tp-msg):nth-child(8){animation-delay:0.48s}
+body.intro :is(.tp-row,.tp-msg):nth-child(9){animation-delay:0.54s}
+body.intro :is(.tp-row,.tp-msg):nth-child(10){animation-delay:0.60s}
+body.intro .tp-msg>.avatar{animation:ptPop .5s .25s var(--m-bounce) backwards}
+.tp-blank{animation:ptRise .55s var(--m-spring) backwards}
+.tp-msg.fresh{animation:ptRise .55s var(--m-spring) backwards}
+.tp-title .tp-pill.bump{animation:ptPop .45s var(--m-bounce)}
+.tp-row{transition:background-color .2s,translate .3s var(--m-spring)}
+.tp-btn{transition:transform .25s var(--m-spring),box-shadow .25s,background-color .2s,border-color .2s,filter .2s}
+.tp-nav a,.tp-back{transition:color .2s,translate .3s var(--m-spring)}
+.tp-brand img{transition:transform .4s var(--m-spring)}
+.tp-shot img{transition:scale .35s var(--m-out)}
+.tp-in{transition:border-color .2s,box-shadow .25s}
+.tp-in:focus{box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
+@media (hover:hover){
+  .tp-row:hover{translate:4px 0}
+  .tp-btn.primary:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(var(--accent-rgb),.35)}
+  .tp-back:hover{translate:-4px 0}
+  .tp-brand:hover img{transform:rotate(-10deg) scale(1.12)}
+  .tp-shot:hover img{scale:1.01}
 }

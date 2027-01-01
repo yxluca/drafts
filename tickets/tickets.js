@@ -30,7 +30,7 @@ function listView(main) {
     tabs.textContent = ''; list.textContent = '';
     [...TK_STATUS, ['all', 'All']].forEach(([k, l]) => {
       const b = el('button', k === status ? 'on' : ''); b.type = 'button'; b.append(el('span', null, l), el('i', null, String(k === 'all' ? tickets.length : tickets.filter(t => t.status === k).length)));
-      b.onclick = () => { status = k; draw(); }; tabs.appendChild(b);
+      b.onclick = () => { status = k; draw(); if (!calm()) [...list.children].forEach((r, i) => r.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, easing: 'cubic-bezier(.34,1.4,.64,1)', fill: 'backwards' })); }; tabs.appendChild(b);
     });
     const s = query.trim().toLowerCase();
     const shown = tickets.filter(t => (status === 'all' || t.status === status) && (!sevFilter || t.severity === sevFilter) && (!mine || t.assignee === me.id) && (!s || (tkId(t.id) + ' ' + t.title + ' ' + (t.body || '')).toLowerCase().includes(s)));
@@ -87,7 +87,8 @@ function ticketView(main, id) {
   async function drawReplies() {
     const { data, error } = await sb.from('ticket_comments').select('*').eq('ticket_id', t.id).order('id');
     if (error) return toast('Couldn’t load the replies.', 'err');
-    replies.replaceChildren(...data.map(c => message(c.user_id, c.created_at, c.body)));
+    const had = replies.childElementCount, first = !replies.dataset.drawn; replies.dataset.drawn = 1;
+    replies.replaceChildren(...data.map((c, i) => { const m = message(c.user_id, c.created_at, c.body); if (!first && i >= had) m.classList.add('fresh'); return m; }));
   }
   reply.onsubmit = async e => {
     e.preventDefault(); const v = ta.value.trim(); if (!v) return;
@@ -97,7 +98,7 @@ function ticketView(main, id) {
   const update = async (patch, done) => {
     const { data, error } = await sb.from('tickets').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', t.id).select();
     if (error || !data.length) toast(error ? error.message : 'Not saved: you may not have permission.', 'err'); else { Object.assign(t, data[0]); toast(done); }
-    render(true);
+    render(true); $('tpMain').querySelector('.tp-title .tp-pill')?.classList.add('bump');
   };
   const fact = (k, v) => { const d = el('div', 'tp-fact'); d.append(el('span', null, k), typeof v === 'string' ? el('b', null, v) : v); side.appendChild(d); };
   if (me.is_admin) {
@@ -119,6 +120,7 @@ function ticketView(main, id) {
 function render(force) {
   const main = $('tpMain'), id = Route.hash.replace(/^#\/?/, '').split('/')[0];
   if (!force && id === drawn && main.children.length) return;
+  if (id !== drawn || !main.children.length) intro();
   drawn = id; main.replaceChildren(); main.refreshReplies = null; window.scrollTo(0, 0);
   document.title = (id === 'new' ? 'New ticket' : id ? tkId(+id) : 'Tickets') + ' · Drafts';
   (id === 'new' ? newView : id ? m => ticketView(m, id) : listView)(main);
@@ -132,7 +134,7 @@ function render(force) {
   if (!(await fetchAll())) return gate('Couldn’t load tickets', 'Check your connection and reload this page.');
   $('tpAdmin').classList.toggle('hide', !me.is_admin);
   { const a = avatar(me); a.onclick = null; a.title = '@' + me.handle; $('tpMe').appendChild(a); }
-  document.body.classList.add('ready');
+  document.body.classList.add('ready', 'boot'); setTimeout(() => document.body.classList.remove('boot'), 1500);
   addEventListener('hashchange', () => render()); render(true);
   watchAccess(allowed, denied);
   // live updates, without wiping anything being typed

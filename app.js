@@ -51,7 +51,8 @@ const ICONS = {
   arrowLeft: `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`
 };
 
-const ACCENTS = [['blue','Blue','#38bdf8'],['ocean','Ocean','#0284c7'],['cyan','Cyan','#06b6d4'],['teal','Teal','#14b8a6'],['emerald','Emerald','#10b981'],['green','Green','#22c55e'],['lime','Lime','#84cc16'],['yellow','Yellow','#eab308'],['amber','Amber','#f59e0b'],['orange','Orange','#f97316'],['coral','Coral','#ff6b57'],['red','Red','#ef4444'],['rose','Rose','#f43f5e'],['pink','Pink','#ec4899'],['fuchsia','Fuchsia','#d946ef'],['purple','Purple','#a855f7'],['violet','Violet','#8b5cf6'],['indigo','Indigo','#6366f1'],['slate','Slate','#94a3b8'],['sand','Sand','#c08a5b']];
+const ACCENTS = [['blue','Blue','#38bdf8'],['ocean','Ocean','#0284c7'],['cyan','Cyan','#06b6d4'],['teal','Teal','#14b8a6'],['emerald','Emerald','#10b981'],['green','Green','#22c55e'],['lime','Lime','#84cc16'],['yellow','Yellow','#eab308'],['amber','Amber','#f59e0b'],['orange','Orange','#f97316'],['coral','Coral','#ff6b57'],['red','Red','#ef4444'],['rose','Rose','#f43f5e'],['pink','Pink','#ec4899'],['fuchsia','Fuchsia','#d946ef'],['purple','Purple','#a855f7'],['violet','Violet','#8b5cf6'],['indigo','Indigo','#6366f1'],['slate','Slate','#94a3b8'],['sand','Sand','#c08a5b'],['crimson','Crimson','#dc143c'],['magenta','Magenta','#ff2d95'],['electric','Electric','#3d5afe'],['lavender','Lavender','#a78bfa'],['mint','Mint','#14c896'],['copper','Copper','#c2703d']];
+const GRADIENTS = [['g-sunset','Sunset','#f7705a','#f97316,#f43f5e,#a855f7'],['g-aurora','Aurora','#12b8a0','#0891b2,#10b981,#7c3aed'],['g-synthwave','Synthwave','#b94be6','#0891b2,#9333ea,#ec4899'],['g-candy','Cotton candy','#e265b8','#ec4899,#a78bfa,#3b82f6'],['g-galaxy','Galaxy','#7c5cf0','#4338ca,#9333ea,#db2777'],['g-inferno','Inferno','#f4571e','#b91c1c,#ea580c,#f59e0b'],['g-lagoon','Lagoon','#0ea0c4','#1d4ed8,#0891b2,#14b8a6'],['g-gold','Royal gold','#c9930e','#92400e,#d99a06,#b45309'],['g-peach','Peach','#fa7a63','#fb923c,#fb7185,#f472b6'],['g-holo','Holographic','#6d8cf5','#0891b2,#7c3aed,#db2777,#d97706']];
 function applyThemeState() {
   const savedBase = localStorage.getItem('drafts_theme') || localStorage.getItem('theme') || 'blue';
   const savedAccent = localStorage.getItem('drafts_accent') || 'blue';
@@ -71,11 +72,11 @@ function applyThemeState() {
   }
 
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === savedBase));
-  const A = ACCENTS.find(a => a[0] === savedAccent); if ($('accName') && A) $('accName').textContent = A[1];
+  const A = [...ACCENTS, ...GRADIENTS].find(a => a[0] === savedAccent); if ($('accName') && A) $('accName').textContent = A[1];
   const mo = (localStorage.getItem('drafts_motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on')) === 'off', cp = localStorage.getItem('drafts_compact') === 'on';
   html.toggleAttribute('data-nomotion', mo); html.toggleAttribute('data-compact', cp);
   if ($('optMotion')) { $('optMotion').checked = mo; $('optCompact').checked = cp; }
-  document.querySelectorAll('#accentSwatches .swatch-btn').forEach(btn => {
+  document.querySelectorAll('.swatch-btn[data-swatch]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.swatch === savedAccent);
   });
 }
@@ -91,7 +92,10 @@ function setAccentColor(val) {
   applyThemeState();
 }
 
-(function () { const g = $('accentSwatches'); ACCENTS.forEach(([k, n, c]) => { const b = el('button', 'swatch-btn'); b.type = 'button'; b.dataset.swatch = k; b.title = n; b.style.background = c; b.onclick = () => setAccentColor(k); g.appendChild(b); }); })();
+[['accentSwatches', ACCENTS], ['gradSwatches', GRADIENTS]].forEach(([id, list]) => list.forEach(([k, n, c, stops]) => {
+  const b = el('button', 'swatch-btn'); b.type = 'button'; b.dataset.swatch = k; b.title = n; b.setAttribute('aria-label', n);
+  b.style.background = stops ? `linear-gradient(135deg,${stops})` : c; b.onclick = () => setAccentColor(k); $(id).appendChild(b);
+}));
 applyThemeState();
 
 function forgetAccount(id) {   // drop an account from the switcher once its session is gone
@@ -395,7 +399,7 @@ async function refreshTicketCount() {
 function setReportCount(n) {
   reportCount = n;
   const badge = (id, v) => { const b = $(id); if (!b) return; const t = v > 99 ? '99+' : String(v); if (v && b.textContent !== t) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } b.textContent = t; b.classList.toggle('hide', !v); };
-  badge('admCount', me && me.is_admin ? n : 0); badge('tkCount', isStaff() ? tkOpen : 0);
+  badge('intCount', (me && me.is_admin ? n : 0) + (isStaff() ? tkOpen : 0));
   document.querySelectorAll('[data-rep-count]').forEach(x => { x.textContent = n; x.classList.toggle('hide', n === 0); });
   document.querySelectorAll('[data-rep-num]').forEach(x => animNum(x, n));
 }
@@ -1078,7 +1082,6 @@ async function bootMain(uid) {
   $('banView').classList.add('hide'); $('banView').classList.remove('leaving');
   showAuth(false);
   showStaffNav();
-  $('admLbl').textContent = me.is_admin ? 'Admin' : 'Tickets';
   plusRefresh(); setTimeout(plusWatch, 800);
   applyOfficial();
   if (me.is_admin) refreshReportCount(); else setReportCount(0);
@@ -2221,8 +2224,7 @@ function openDrawer() {
   item(X_ICO.bm, 'Bookmarks', openBookmarks);
   item(X_ICO.blog, 'Blog', () => { location.href = 'blog/'; });
   item(X_ICO.plusSeal, 'Plus', openPlus);
-  if (me.is_admin) item(X_ICO.grid, 'Admin', openAdmin);
-  if (isStaff()) item(BUG_ICO, 'Tickets', openTickets);
+  if (isStaff()) item(X_ICO.grid, 'Internal', openInternal);
   item(X_ICO.gear, 'Settings and privacy', openSettings);
   item(X_ICO.out, 'Accounts', () => window.__acm($('mePill')));
   bg.appendChild(d); document.body.appendChild(bg);
@@ -2620,10 +2622,32 @@ const isStaff = () => !!(me && (me.is_admin || me.is_bug_tester));
 // the Admin Panel (/admin/) and the ticket portal (/tickets/) are separate sites
 const openAdmin = () => { location.href = new URL('admin/', document.baseURI); };
 const openTickets = () => { location.href = new URL('tickets/', document.baseURI); };
-const BUG_ICO = '<svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7.5a4 4 0 0 1 8 0M7 10h10v4.5a5 5 0 0 1-10 0V10zM3 13h4M17 13h4M4 7l3 3M20 7l-3 3M4.5 20 8 17.5M19.5 20 16 17.5M12 12v7"/></svg>';
 function showStaffNav() {
-  if ($('admBtn')) $('admBtn').classList.toggle('hide', !(me && me.is_admin));
-  if ($('tkBtn')) $('tkBtn').classList.toggle('hide', !isStaff());
+  if ($('intBtn')) $('intBtn').classList.toggle('hide', !isStaff());
+}
+// "Internal": the team's tools, each with a small drawing of what it looks like (no real data in it)
+const HUB_PREVIEW = {
+  admin: '<div class="mk mk-adm"><div class="mk-side"><i class="on"></i><i></i><i></i><i></i><i></i></div><div class="mk-main"><i class="mk-h"></i><div class="mk-stats"><span></span><span></span><span></span></div><div class="mk-panels"><span class="mk-bars"><i></i><i></i><i></i><i></i><i></i></span><span class="mk-lines"><i></i><i></i><i></i></span></div></div></div>',
+  tickets: '<div class="mk mk-tk"><div class="mk-top"><i></i></div><div class="mk-body"><div class="mk-head"><i class="mk-h"></i><b></b></div><div class="mk-tabs"><i class="on"></i><i></i><i></i></div><div class="mk-list"><p><i></i><em class="a"></em></p><p><i></i><em class="b"></em></p><p><i></i><em class="c"></em></p></div></div></div>'
+};
+function openInternal() {
+  if (!isStaff()) return;
+  const d = makeDlg('internalD'); d.className = 'int-dlg wide';
+  const card = el('div', 'plus-card hub');
+  const x = el('button', 'hub-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => d.close();
+  const list = [
+    me.is_admin && ['admin', 'Admin Panel', 'Reports, members, activity and site settings', reportCount, 'open report', openAdmin],
+    ['tickets', 'Ticket Portal', 'Report bugs and follow them until they are fixed', tkOpen, 'open ticket', openTickets]
+  ].filter(Boolean);
+  const grid = el('div', 'hub-grid' + (list.length === 1 ? ' one' : ''));
+  list.forEach(([key, name, text, n, noun, go]) => {
+    const b = el('button', 'hub-card'); b.type = 'button'; b.onclick = go;
+    const prev = el('span', 'hub-prev'); prev.innerHTML = HUB_PREVIEW[key]; prev.setAttribute('aria-hidden', 'true');
+    const title = el('span', 'hub-title'); title.append(el('b', null, name)); if (n) title.append(el('em', null, n + ' ' + noun + (n === 1 ? '' : 's')));
+    b.append(prev, title, el('small', null, text)); grid.appendChild(b);
+  });
+  card.append(x, el('h2', null, 'Internal'), el('p', null, 'Tools for the people who run Drafts.'), grid);
+  d.append(card); if (!d.open) d.showModal();
 }
 
 function setSettingsTab(t) {

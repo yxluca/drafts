@@ -1308,7 +1308,7 @@ function openAdmin(tab = 'overview', id = '') {
 }
 function showAdmin(tab, id) {
   const same = adm.tab === tab;
-  adm.tab = tab; adTabs(); adCrumb(tab, id);
+  adm.tab = tab; intro(); adTabs(); adCrumb(tab, id);
   document.title = (ADX_META[tab] || ADX_META.overview)[0] + ' · Drafts Admin';
   const live = { overview: 1, reports: 1 };
   admHook = t => { adTabs(); if (live[adm.tab] && (!t || t === adm.tab || adm.tab === 'overview')) { $('adBody').classList.add('ad-quiet'); ADM_VIEWS[adm.tab]($('adBody'), adm.id, true); } };
@@ -1329,7 +1329,7 @@ function route() {
   await Promise.all([load(), counts(), loadMaint(), loadAnnouncement()]);
   { const mw = $('adMe'); const av = avatar(me); av.onclick = null; const t = el('div', 'adx-me-t'); t.append(el('b', null, me.display_name || me.handle), el('small', null, '@' + me.handle)); mw.append(av, t); }
   $('adRefresh').onclick = async () => { const b = $('adRefresh'); if (b.classList.contains('spin')) return; b.classList.add('spin'); await Promise.all([load(), counts(), loadMaint(), loadAnnouncement()]); adm.select = null; const t = adm.tab; adm.tab = ''; showAdmin(t, adm.id); b.classList.remove('spin'); };
-  document.body.classList.add('ready');
+  document.body.classList.add('ready', 'boot'); setTimeout(() => document.body.classList.remove('boot'), 1500);
   addEventListener('hashchange', route); route();
   watchAccess(allowed, denied);
   sb.channel('admin-live').on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => counts().then(() => admHook && admHook('reports')))
