@@ -1315,7 +1315,8 @@ function showAdmin(tab, id) {
   admHook = t => { adTabs(); if (live[adm.tab] && (!t || t === adm.tab || adm.tab === 'overview')) { $('adBody').classList.add('ad-quiet'); ADM_VIEWS[adm.tab]($('adBody'), adm.id, true); } };
   if (same && tab === 'members' && adm.select) { adm.id = id; adm.select(id); return; }
   adm.select = null; adm.id = id; window.scrollTo(0, 0);
-  const bd = $('adBody'); bd.classList.remove('ad-quiet'); bd.style.animation = 'none'; void bd.offsetWidth; bd.style.animation = '';
+  // a fresh pane for each page: a slow load from the page you just left then has nowhere visible to draw
+  const bd = $('adBody').cloneNode(false); bd.classList.remove('ad-quiet'); $('adBody').replaceWith(bd);
   ADM_VIEWS[tab](bd, id, false);
 }
 function route() {
