@@ -16,9 +16,7 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 
@@ -102,98 +100,65 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- APP -->
 <div id="appView" class="hide">
   <div class="layout">
-    <aside class="sidebar">
-      <div class="logo" onclick="goHome()" title="Drafts Home" data-brand-slot></div>
+    <header class="sidebar">
+      <div class="logo" onclick="goHome()" title="Drafts" data-brand-slot></div>
       <nav class="nav">
-        <button id="navHome" class="active" onclick="goHome()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-          <span>Home</span>
-        </button>
-        <button id="navProfile" onclick="openMyProfile()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          <span>Profile</span>
-        </button>
-        <button id="navBookmarks" onclick="openBookmarks()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-          <span>Bookmarks</span>
-        </button>
-        <button id="navNotifs" type="button" onclick="location.hash='#/notifications'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>Notifications</span><b id="notifCount" class="nav-count hide">0</b></button>
-        <button id="navDM" type="button" onclick="location.hash='#/messages'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Messages</span><b id="dmCount" class="nav-count hide">0</b></button>
-        <button id="navBlog" type="button" onclick="location.href='blog/'">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M18 9h2a0 0 0 0 1 0 0v9a2 2 0 0 1-2 2"/><line x1="8" y1="8" x2="14" y2="8"/><line x1="8" y1="12" x2="14" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
-          <span>Blog</span>
-        </button>
-        <button id="navPlus" type="button" onclick="openPlus()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l3 3 5-6"/></svg>
-          <span>Plus</span>
-          <b id="plusCount" class="nav-count hide">0</b>
-        </button>
-        <button id="admBtn" class="hide" onclick="openAdmin()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span id="admLbl">Admin</span>
-          <b id="admCount" class="nav-count hide">0</b>
-        </button>
-        <button id="navMore" type="button" onclick="window.__more(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="8" cy="12" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/><circle cx="16" cy="12" r=".6" fill="currentColor"/></svg><span>More</span></button>
+        <button id="navHome" type="button" class="active" onclick="goHome()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-5.5h-5V21h-5a1 1 0 0 1-1-1z"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-5.5h-5V21h-5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+        <button id="navExplore" type="button" onclick="openExplore()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" stroke-width="3.2"/><path d="m16 16 5 5" stroke-width="3.2"/></svg><span>Explore</span></button>
+        <button id="navNotifs" type="button" onclick="location.hash='#/notifications'"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 15 18 9"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M18 9a6 6 0 0 0-12 0c0 6-2.5 8-2.5 8h17S18 15 18 9"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span>Notifications</span><b id="notifCount" class="nav-count hide">0</b></button>
+        <button id="navDM" type="button" onclick="location.hash='#/messages'"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M4.5 4.5h15A2.5 2.5 0 0 1 22 7v.2l-10 6.4L2 7.2V7a2.500 2.500 0 0 1 2.500-2.500M2 9.500l10 6.400 10-6.400V17a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17z"/></svg><span>Messages</span><b id="dmCount" class="nav-count hide">0</b></button>
+        <button id="navBookmarks" type="button" onclick="openBookmarks()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z"/></svg><span>Bookmarks</span></button>
+        <button id="navBlog" type="button" onclick="location.href='blog/'"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 2.5h12A3 3 0 0 1 21 5.5v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3M8 7a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2zm0 4a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2zm0 4a1 1 0 0 0 0 2h5a1 1 0 0 0 0-2z" fill-rule="evenodd"/></svg><span>Blog</span></button>
+        <button id="navPlus" type="button" onclick="openPlus()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.3 1.9 3 .1.8 2.9 2.4 1.700-1 2.800 1 2.800-2.400 1.700-.8 2.900-3 .1-2.3 1.9-2.3-1.9-3-.1-.8-2.900-2.4-1.700 1-2.800-1-2.800 2.400-1.700.8-2.900 3-.1z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.3 1.9 3 .1.8 2.9 2.4 1.700-1 2.800 1 2.800-2.400 1.700-.8 2.900-3 .1-2.3 1.9-2.3-1.9-3-.1-.8-2.900-2.4-1.700 1-2.800-1-2.800 2.400-1.700.8-2.900 3-.1z"/><path stroke="var(--bg)" stroke-width="2.4" d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Plus</span><b id="plusCount" class="nav-count hide">0</b></button>
+        <button id="navProfile" type="button" onclick="openMyProfile()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.5-4.500 3.500-6.500 8-6.500s7.500 2 8 6.500z"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path fill="currentColor" d="M4 21c.5-4.500 3.500-6.500 8-6.500s7.500 2 8 6.500z"/></svg><span>Profile</span></button>
+        <button id="admBtn" type="button" class="hide" onclick="openAdmin()"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="3.500" y="13.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect fill="currentColor" x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect fill="currentColor" x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect fill="currentColor" x="3.500" y="13.500" width="7" height="7" rx="1.500"/><rect fill="currentColor" x="13.500" y="13.500" width="7" height="7" rx="1.500"/></svg><span id="admLbl">Admin</span><b id="admCount" class="nav-count hide">0</b></button>
+        <button id="navMore" type="button" onclick="window.__more(this)"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M7.500 12h.01M12 12h.01M16.500 12h.01" stroke-width="2.600"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M7.500 12h.01M12 12h.01M16.500 12h.01" stroke-width="2.600"/></svg><span>More</span></button>
       </nav>
-      <button class="post-btn" onclick="openCompose()">
-        <svg class="ico mobile-plus hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>Post</span>
-      </button>
-      <button class="dm-fab" type="button" onclick="dmNew()" title="New message" aria-label="New message"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8"/><path d="m3 7 9 6 5-3.3"/><path d="M19 2v6M16 5h6"/></svg></button>
+      <button class="post-btn" type="button" onclick="openCompose()" aria-label="Post"><svg class="fab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M13 20h8"/></svg><span>Post</span></button>
+      <button class="dm-fab" type="button" onclick="dmNew()" title="New message" aria-label="New message"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8"/><path d="m3 7 9 6 5-3.300"/><path d="M19 2v6M16 5h6"/></svg></button>
       <div class="user-pill" id="mePill" onclick="window.__acm(this)" title="Accounts"></div>
-    </aside>
+    </header>
 
     <main class="main">
       <div class="topbar" id="topbar"><span id="topbarTitle">Home</span></div>
       <div class="tabs" id="tabs"></div>
-      <div class="newbar hide" id="newBar"><button type="button" id="newBarBtn" onclick="revealNew()">Show posts</button></div>
       <div class="composer" id="inlineComposer">
         <div id="composerAv" class="avatar"></div>
-        <div style="flex:1">
-          <div class="reply-ctx hide" id="ctx"></div>
-          <div id="inlineQuotePreview"></div>
-          <textarea id="txt" rows="1" placeholder="What's happening?" maxlength="500"></textarea>
+        <div class="cx">
+          <textarea id="txt" rows="1" placeholder="What’s happening?" maxlength="500" aria-label="Post text"></textarea>
           <div id="inlinePoll" class="hide"></div>
-          <div class="composer-actions">
-            <div class="composer-icons">
-              <label title="Add photo">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                <input id="pFile" type="file" accept="image/*" hidden>
-              </label>
-              <button type="button" class="pe-tgl" title="Add poll" onclick="pollEds.inline.toggle()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg></button>
-              <span id="pName" style="font-size:13px;color:var(--muted)"></span>
-              <button type="button" class="cl-btn hide" id="clBtn" onclick="toggleCl(false)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Changelog</button>
+          <div class="cx-file" id="pName"></div>
+          <div class="cx-bar">
+            <div class="cx-tools">
+              <label class="cx-tool" title="Media"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.500" cy="8.500" r="1.500"/><path d="m21 15-5-5L5 21"/></svg><input id="pFile" type="file" accept="image/*" hidden></label>
+              <button type="button" class="cx-tool pe-tgl" title="Poll" aria-label="Poll" onclick="pollEds.inline.toggle()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 7.500v9M12 11v5.500M16 9.500v7"/></svg></button>
+              <span class="cx-emo-wrap"><button type="button" class="cx-tool dm-emo" title="Emoji" aria-label="Emoji" id="inlineEmojiBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9.500h.01M15 9.500h.01"/></svg></button><div class="dm-emoji hide" id="inlineEmoji" role="dialog" aria-label="Emoji picker"></div></span>
+              <button type="button" class="cx-tool cl-btn hide" id="clBtn" title="Changelog" aria-label="Changelog" onclick="toggleCl(false)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></button>
             </div>
-            <div style="display:flex;align-items:center;gap:12px">
-              <span id="cnt" style="color:var(--muted);font-size:12px">0/500</span>
-              <button class="btn-post" id="send" disabled>Post</button>
-            </div>
+            <div class="cx-right"><span class="cx-count" id="cnt"></span><button type="button" class="btn-post" id="send" disabled>Post</button></div>
           </div>
         </div>
       </div>
+      <div class="newbar hide" id="newBar"><button type="button" id="newBarBtn" onclick="revealNew()">Show posts</button></div>
       <div id="head"></div>
       <div id="feed"></div>
-      <div id="feedMore" class="hide" style="padding:18px;text-align:center;color:var(--muted);font-size:13px">Loading more…</div>
+      <div id="feedMore" class="hide"><i class="spinner" aria-label="Loading more"></i></div>
     </main>
 
     <aside class="right">
-      <div class="search">
-        <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="searchInput" placeholder="Search posts or #tags" autocomplete="off" aria-label="Search">
+      <div class="search" id="searchBox">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4.500 4.500"/></svg>
+        <input id="searchInput" placeholder="Search" autocomplete="off" aria-label="Search" enterkeyhint="search">
         <div class="sugg hide" id="sugg" role="listbox"></div>
+      </div>
+      <div class="widget plus-promo hide" id="plusPromo">
+        <h3>Subscribe to Plus</h3>
+        <p>Get the blue checkmark, longer posts and more time to edit.</p>
+        <button type="button" class="btn-post" onclick="openPlus()">Subscribe</button>
       </div>
       <div class="widget hide" id="trendBox"></div>
       <div class="widget hide" id="whoBox"></div>
-      <div class="widget">
-        <h3>Tips</h3>
-        <div class="widget-item">
-          <div style="font-weight:700;font-size:14px">Use @handles</div>
-          <div style="color:var(--muted);font-size:13px;margin-top:2px">Mention characters in posts or bios with @handle</div>
-        </div>
-        <div class="widget-item">
-          <div style="font-weight:700;font-size:14px">Hashtags work</div>
-          <div style="color:var(--muted);font-size:13px;margin-top:2px">Click any #tag to filter posts</div>
-        </div>
-      </div>
+      <footer class="legal"><a href="blog/">Blog</a><button type="button" onclick="openInstall()">Install app</button><button type="button" onclick="openSettings()">Settings</button><span>© <span id="year"></span> Drafts</span></footer>
     </aside>
 
     <!-- Admin page (route: #/admin) -->
@@ -201,48 +166,32 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
   </div>
 </div>
 
-<!-- Followers / Following Modal -->
-<div id="followModal" class="modal-backdrop hide" onclick="if(event.target===this) closeFollowModal()">
-  <div class="modal" style="width:min(420px,94vw)">
-    <div class="modal-header">
-      <button class="icon-close" onclick="closeFollowModal()" title="Close">
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-      <strong id="followModalTitle">Followers</strong>
-      <div style="width:32px"></div>
-    </div>
-    <div id="followModalList"></div>
-  </div>
-</div>
-
 <!-- Compose Modal -->
 <div id="composeModal" class="modal-backdrop hide" onclick="if(event.target===this) closeCompose()">
-  <div class="modal">
+  <div class="modal compose" role="dialog" aria-label="Compose post">
     <div class="modal-header">
-      <button class="icon-close" onclick="closeCompose()" title="Close">
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <button type="button" class="icon-close" onclick="closeCompose()" title="Close">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
-      <button class="btn-post" id="modalSend" disabled>Post</button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:14px">
+      <div id="modalReplyTo"></div>
+      <div class="composer in-modal">
         <div id="modalAv" class="avatar"></div>
-        <div style="flex:1">
-          <div class="reply-ctx hide" id="modalCtx"></div>
-          <textarea id="modalTxt" rows="1" placeholder="What's happening?" maxlength="500" style="width:100%;font-size:17px;min-height:90px;background:transparent;resize:none"></textarea>
-          <div id="modalQuotePreview"></div>
+        <div class="cx">
+          <textarea id="modalTxt" rows="1" placeholder="What’s happening?" maxlength="500" aria-label="Post text"></textarea>
           <div id="modalPoll" class="hide"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
-            <label style="color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px">
-              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-              Media
-              <input id="modalFile" type="file" accept="image/*" hidden>
-            </label>
-            <button type="button" class="pe-tgl" title="Add poll" style="margin-left:8px" onclick="pollEds.modal.toggle()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="20" x2="6" y2="11"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg></button>
-            <button type="button" class="cl-btn hide" id="clBtnM" style="margin-right:auto;margin-left:14px" onclick="toggleCl(true)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Changelog</button>
-            <span id="modalCnt" style="color:var(--muted);font-size:12px">0/500</span>
+          <div class="cx-file" id="modalFileName"></div>
+          <div id="modalQuotePreview"></div>
+          <div class="cx-bar">
+            <div class="cx-tools">
+              <label class="cx-tool" title="Media"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.500" cy="8.500" r="1.500"/><path d="m21 15-5-5L5 21"/></svg><input id="modalFile" type="file" accept="image/*" hidden></label>
+              <button type="button" class="cx-tool pe-tgl" title="Poll" aria-label="Poll" onclick="pollEds.modal.toggle()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 7.500v9M12 11v5.500M16 9.500v7"/></svg></button>
+              <span class="cx-emo-wrap"><button type="button" class="cx-tool dm-emo" title="Emoji" aria-label="Emoji" id="modalEmojiBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9.500h.01M15 9.500h.01"/></svg></button><div class="dm-emoji hide" id="modalEmoji" role="dialog" aria-label="Emoji picker"></div></span>
+              <button type="button" class="cx-tool cl-btn hide" id="clBtnM" title="Changelog" aria-label="Changelog" onclick="toggleCl(true)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></button>
+            </div>
+            <div class="cx-right"><span class="cx-count" id="modalCnt"></span><button type="button" class="btn-post" id="modalSend" disabled>Post</button></div>
           </div>
-          <div id="modalFileName" style="color:var(--muted);font-size:13px;margin-top:6px"></div>
         </div>
       </div>
     </div>
@@ -352,6 +301,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=40"></script>
 </body>
-</html>
+</html>
