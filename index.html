@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 
@@ -205,51 +205,58 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <div id="settingsModal" class="modal-backdrop hide" onclick="if(event.target===this) closeSettings()">
   <div class="sx" role="dialog" aria-label="Settings">
     <aside class="sx-side">
-      <div class="sx-me"><div id="stAv" class="avatar"></div><div><b id="stName"></b><small id="settingsHandle"></small></div></div>
+      <div class="sx-find"><i class="sx-i" data-ico="search"></i><input id="sxSearch" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" oninput="filterSettings(this.value)"></div>
       <nav class="sx-nav">
-        <button type="button" data-t="appearance" class="on" onclick="setSettingsTab('appearance')">Appearance</button>
-        <button type="button" data-t="account" onclick="setSettingsTab('account')">Account</button>
-        <button type="button" data-t="privacy" onclick="setSettingsTab('privacy')">Privacy and security</button>
-        <button type="button" data-t="session" onclick="setSettingsTab('session')">Log out or delete</button>
-        <button type="button" class="sx-plus" onclick="closeSettings(); openPlus()">Drafts Plus ✓</button>
+        <button type="button" data-t="account" onclick="setSettingsTab('account')"><i class="sx-i" data-ico="user"></i><span>Account</span><em id="settingsHandle"></em></button>
+        <button type="button" data-t="security" onclick="setSettingsTab('security')"><i class="sx-i" data-ico="lock"></i><span>Security and access</span></button>
+        <button type="button" data-t="privacy" onclick="setSettingsTab('privacy')"><i class="sx-i" data-ico="shield"></i><span>Privacy and safety</span></button>
+        <button type="button" data-t="plus" onclick="closeSettings(); openPlus()"><i class="sx-i" data-ico="plusSeal"></i><span>Drafts Plus</span></button>
+        <hr>
+        <button type="button" data-t="accessibility" onclick="setSettingsTab('accessibility')"><i class="sx-i" data-ico="access"></i><span>Accessibility</span></button>
+        <button type="button" data-t="appearance" onclick="setSettingsTab('appearance')"><i class="sx-i" data-ico="sliders"></i><span>Appearance</span></button>
+        <button type="button" data-t="resources" onclick="setSettingsTab('resources')"><i class="sx-i" data-ico="more"></i><span>Additional resources</span></button>
       </nav>
+      <button type="button" class="sx-x sx-x-side" onclick="closeSettings()" aria-label="Close">✕</button>
     </aside>
     <div class="sx-main">
       <button type="button" class="sx-x" onclick="closeSettings()" aria-label="Close">✕</button>
-<section class="sx-pane on" data-t="appearance"><h3>Appearance</h3>
-<div class="st-h">Theme</div>
+<section class="sx-pane" data-t="account"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Account</h3></header>
+<p class="sx-desc">See and change your account information, download a copy of your data, or delete your account.</p>
+<button type="button" class="sx-row" onclick="closeSettings(); openEdit()"><i class="sx-i" data-ico="user"></i><span><b>Account information</b><small>Your name, bio, photos and checkmark.</small></span></button>
+<button type="button" class="sx-row" onclick="openChangeUsername()"><i class="sx-i" data-ico="at"></i><span><b>Change your username</b><small>Pick a new @handle.</small></span></button>
+<button type="button" class="sx-row" onclick="exportMyData()"><i class="sx-i" data-ico="download"></i><span><b>Download an archive of your data</b><small>Your posts, likes and follows as a file.</small></span></button>
+<button type="button" class="sx-row dg" onclick="openDeleteAccount()"><i class="sx-i" data-ico="trash"></i><span><b>Delete your account</b><small>Removes your profile and posts for good.</small></span></button>
+</section>
+<section class="sx-pane" data-t="security"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Security and access</h3></header>
+<p class="sx-desc">Protect your account and choose where you stay signed in.</p>
+<button type="button" class="sx-row" onclick="closeSettings(); open2FA()"><i class="sx-i" data-ico="key"></i><span><b>Two-factor authentication</b><small>Ask for an app code when logging in.</small></span></button>
+<button type="button" class="sx-row" onclick="logoutUser()"><i class="sx-i" data-ico="out"></i><span><b>Log out</b><small>Sign out on this device.</small></span></button>
+<button type="button" class="sx-row" onclick="logoutEverywhere()"><i class="sx-i" data-ico="devices"></i><span><b>Log out everywhere</b><small>Sign out on all devices.</small></span></button>
+</section>
+<section class="sx-pane" data-t="privacy"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Privacy and safety</h3></header>
+<p class="sx-desc">Manage who you see on Drafts and who you don’t.</p>
+<button type="button" class="sx-row" onclick="closeSettings(); openBlocked()"><i class="sx-i" data-ico="block"></i><span><b>Muted and blocked</b><small>Accounts and words you don’t want to see.</small></span></button>
+</section>
+<section class="sx-pane" data-t="accessibility"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Accessibility</h3></header>
+<p class="sx-desc">Manage how much Drafts moves.</p>
+<div class="sx-body"><label class="st-sw"><span><b>Reduce motion</b><small>Turn off animations and transitions</small></span><input type="checkbox" id="optMotion" onchange="localStorage.setItem('drafts_motion', this.checked ? 'off' : 'on'); applyThemeState()"><i></i></label>
+</div>
+</section>
+<section class="sx-pane" data-t="appearance"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Appearance</h3></header>
+<p class="sx-desc">Manage the theme, the accent colour and how tight the feed is. These settings affect this device only.</p>
+<div class="sx-body"><div class="st-h">Theme</div>
       <div class="st-themes" id="themeSeg"><button type="button" class="st-th" data-v="blue" onclick="setBaseTheme('blue')"><i class="pv pv-blue"><b></b></i><span>Midnight</span></button><button type="button" class="st-th" data-v="dark" onclick="setBaseTheme('dark')"><i class="pv pv-dark"><b></b></i><span>Pure black</span></button><button type="button" class="st-th" data-v="light" onclick="setBaseTheme('light')"><i class="pv pv-light"><b></b></i><span>Light</span></button></div>
       <div class="st-h">Accent color <em id="accName"></em></div>
       <div class="swatch-grid color-swatches" id="accentSwatches"></div>
       <div class="st-h">Display</div>
-      <label class="st-sw"><span><b>Reduce motion</b><small>Turn off animations and transitions</small></span><input type="checkbox" id="optMotion" onchange="localStorage.setItem('drafts_motion', this.checked ? 'off' : 'on'); applyThemeState()"><i></i></label>
       <label class="st-sw"><span><b>Compact feed</b><small>Tighter spacing between posts</small></span><input type="checkbox" id="optCompact" onchange="localStorage.setItem('drafts_compact', this.checked ? 'on' : 'off'); applyThemeState()"><i></i></label>
-</section>
-<section class="sx-pane" data-t="account"><h3>Account</h3>
-<div class="sx-group">
-<button type="button" class="sx-row" onclick="closeSettings(); openEdit()"><span><b>Edit profile</b><small>Name, bio, photos and checkmark</small></span></button>
-<button type="button" class="sx-row" onclick="openChangeUsername()"><span><b>Username</b><small>Change your @handle</small></span></button>
-</div>
-<div class="sx-group">
-<button type="button" class="sx-row" onclick="closeSettings(); openBookmarks()"><span><b>Bookmarks</b><small>Posts you saved</small></span></button>
-<button type="button" class="sx-row" onclick="closeSettings(); openInstall()"><span><b>Install app</b><small>Add Drafts to your home screen</small></span></button>
-<button type="button" class="sx-row" onclick="exportMyData()"><span><b>Download my data</b><small>Your posts, likes and follows as a file</small></span></button>
 </div>
 </section>
-<section class="sx-pane" data-t="privacy"><h3>Privacy and security</h3>
-<div class="sx-group">
-<button type="button" class="sx-row" onclick="closeSettings(); openBlocked()"><span><b>Muted and blocked</b><small>Manage who you don’t see</small></span></button>
-<button type="button" class="sx-row" onclick="closeSettings(); open2FA()"><span><b>Two-factor authentication</b><small>Ask for an app code when logging in</small></span></button>
-</div>
-</section>
-<section class="sx-pane" data-t="session"><h3>Log out or delete</h3>
-<div class="sx-group">
-<button type="button" class="sx-row" onclick="logoutUser()"><span><b>Log out</b><small>Sign out on this device</small></span></button>
-<button type="button" class="sx-row" onclick="logoutEverywhere()"><span><b>Log out everywhere</b><small>Sign out on all devices</small></span></button>
-</div>
-<div class="sx-group">
-<button type="button" class="sx-row dg" onclick="openDeleteAccount()"><span><b>Delete account</b><small>Removes your profile and posts for good</small></span></button>
-</div>
+<section class="sx-pane" data-t="resources"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Additional resources</h3></header>
+<p class="sx-desc">Other things you can do with Drafts.</p>
+<button type="button" class="sx-row" onclick="closeSettings(); openBookmarks()"><i class="sx-i" data-ico="bm"></i><span><b>Bookmarks</b><small>Posts you saved.</small></span></button>
+<button type="button" class="sx-row" onclick="closeSettings(); openInstall()"><i class="sx-i" data-ico="install"></i><span><b>Install app</b><small>Add Drafts to your home screen.</small></span></button>
+<button type="button" class="sx-row" onclick="location.href='blog/'"><i class="sx-i" data-ico="blog"></i><span><b>Blog</b><small>Release notes, fixes and plans.</small></span></button>
 </section>
     </div>
   </div>
@@ -304,6 +311,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

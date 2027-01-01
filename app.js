@@ -2268,11 +2268,37 @@ function closeCompose() {
 }
 
 function openSettings() {
-  applyThemeState(); setSettingsTab('appearance');
-  if (me && $('settingsHandle')) $('settingsHandle').textContent = '@' + me.handle;
-  if (me) { $('stName').textContent = me.display_name; $('stAv').textContent = ''; avatar(me, $('stAv')); $('stAv').onclick = null; }
+  applyThemeState(); setSettingsTab('account');
+  document.querySelector('#settingsModal .sx').classList.remove('drill');   // phones start on the list
+  $('sxSearch').value = ''; filterSettings('');
+  if (me) $('settingsHandle').textContent = '@' + me.handle;
+  document.querySelectorAll('#settingsModal .sx-i:empty').forEach(i => i.innerHTML = SX_ICO[i.dataset.ico] || X_ICO[i.dataset.ico] || '');
   $('settingsModal').classList.remove('hide');
 }
+const SX_ICO = {
+  lock: XI('<rect x="4.500" y="10.500" width="15" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3M12 14.500v2"/>'),
+  shield: XI('<path d="M12 3l7.500 3v5.500c0 4.800-3.200 7.900-7.500 9.500-4.300-1.600-7.500-4.700-7.500-9.500V6z"/><path d="m8.800 12 2.300 2.300 4.200-4.400"/>'),
+  access: XI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.500" r=".9"/><path d="M7 10.500l5 1 5-1M12 11.500v3l-2.500 4M12 14.500l2.500 4"/>'),
+  sliders: XI('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  more: XI('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'),
+  search: XI('<circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4 4"/>'),
+  back: XI('<path d="M20 12H4M10 6l-6 6 6 6"/>'),
+  at: XI('<circle cx="12" cy="12" r="4"/><path d="M16 8v5.500a2.500 2.500 0 0 0 5 0V12a9 9 0 1 0-4 7.500"/>'),
+  download: XI('<path d="M12 4v11M7 10.500l5 5 5-5M4 20h16"/>'),
+  key: XI('<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'),
+  text: XI('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+  edit: XI('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  devices: XI('<rect x="3" y="5" width="13" height="10" rx="1.500"/><path d="M2 19h11"/><rect x="16" y="9" width="6" height="11" rx="1.500"/>')
+};
+function filterSettings(q) {
+  q = q.trim().toLowerCase();
+  document.querySelectorAll('#settingsModal .sx-nav button').forEach(b => {
+    const p = document.querySelector('#settingsModal .sx-pane[data-t="' + b.dataset.t + '"]');
+    b.classList.toggle('hide', !!q && !(b.textContent + ' ' + (p ? p.textContent : '')).toLowerCase().includes(q));
+  });
+  document.querySelector('#settingsModal .sx-nav hr').classList.toggle('hide', !!q);
+}
+function settingsBack() { document.querySelector('#settingsModal .sx').classList.remove('drill'); }
 function closeSettings() { $('settingsModal').classList.add('hide'); }
 
 const EP_ICO = { pin: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>', link: '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', eye: '<svg class=\"ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>' };
@@ -2595,6 +2621,7 @@ const tkId = n => '#' + String(n).padStart(3, '0');
 const isStaff = () => !!(me && (me.is_admin || me.is_bug_tester));
 
 function setSettingsTab(t) {
+  document.querySelector('#settingsModal .sx').classList.add('drill');
   document.querySelectorAll('#settingsModal .sx-nav button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('#settingsModal .sx-pane').forEach(p => p.classList.toggle('on', p.dataset.t === t));
 }
@@ -4539,16 +4566,23 @@ var K='accts',L=function(){try{return JSON.parse(localStorage.getItem(K))||{}}ca
 var menu;function close(){var m=menu;menu=null;if(m){m.classList.add('out');setTimeout(function(){m.remove()},120)}}
 document.addEventListener('click',function(e){if(menu&&!menu.contains(e.target)&&!e.target.closest('#mePill,#navMore'))close()},true);
 addEventListener('keydown',function(e){e.key==='Escape'&&close()});
-function show(a,rows){if(menu&&menu._a===a){close();return}close();menu=document.createElement('div');menu._a=a;menu.className='acm';rows.forEach(function(r){if(r==='-'){menu.appendChild(document.createElement('hr'));return}var d=document.createElement('div');d.className='r';if(r.av){var v=avatar(r.av);v.onclick=null;d.appendChild(v)}var t=document.createElement('div');t.innerHTML=r.h;d.appendChild(t);if(r.on)d.onclick=function(){close();r.on()};menu.appendChild(d)});
+function show(a,rows){if(menu&&menu._a===a){close();return}close();menu=document.createElement('div');menu._a=a;menu.className='acm';rows.forEach(function(r){if(r==='-'){menu.appendChild(document.createElement('hr'));return}var d=document.createElement('div');d.className='r';if(r.av){var v=avatar(r.av);v.onclick=null;d.appendChild(v)}var t=document.createElement('div');t.innerHTML=r.h;d.appendChild(t);if(r.tail)d.insertAdjacentHTML('beforeend',r.tail);if(r.on)d.onclick=function(){close();r.on()};menu.appendChild(d)});
  document.body.appendChild(menu);var b=a.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(b.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(8,b.top-menu.offsetHeight-8)+'px'}
 var e=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 function save(cb){var d=function(){cb&&cb()};if(typeof me==='undefined'||!me)return d();sb.auth.getSession().then(function(r){var s=r.data&&r.data.session;if(s&&s.user.id===me.id){var a=L();a[me.id]={p:me,t:{access_token:s.access_token,refresh_token:s.refresh_token}};W(a)}d()},d)}
 sb.auth.onAuthStateChange(function(ev,s){if(!s)return;var a=L(),x=a[s.user.id];if(x){x.t={access_token:s.access_token,refresh_token:s.refresh_token};W(a)}setTimeout(function(){save()},1200)});
 var pill=document.getElementById('mePill');pill&&new MutationObserver(function(){save()}).observe(pill,{childList:true});
 window.__more=function(a){popMenu(a,[['Settings and privacy',openSettings,false,X_ICO.gear],['Display',function(){openSettings();setSettingsTab('appearance')},false,X_ICO.palette],['Muted and blocked',openBlocked,false,X_ICO.block],['Install app',openInstall,false,X_ICO.install]])};
+var CHECK='<svg class="acm-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Current account"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+function manage(){var d=makeDlg('acctD'),box=el('div','int-box'),h=el('div','int-head'),all=L();h.appendChild(el('strong',null,'Manage accounts'));var x=el('button','icon-close','\u2715');x.type='button';x.setAttribute('aria-label','Close');x.onclick=function(){d.close()};h.appendChild(x);box.appendChild(h);
+ box.appendChild(el('p','acct-note','Accounts saved on this device. Removing one only forgets it here.'));
+ Object.keys(all).forEach(function(id){var p=all[id].p,cur=me&&id===me.id,row=el('div','acct-row'),v=avatar(p),t=el('div'),b=el('button','acct-btn',cur?'Log out':'Remove');v.onclick=null;t.append(el('b',null,p.display_name),el('small',null,'@'+p.handle));b.type='button';
+  b.onclick=function(){var q=L();delete q[id];W(q);if(cur){d.close();logoutUser()}else manage()};row.append(v,t,b);box.appendChild(row)});
+ d.appendChild(box);if(!d.open)d.showModal()}
 window.__acm=function(a){var all=L(),rows=[];
- Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<span>'+e(x.p.display_name)+(cur?' \u2713':'')+'</span><small>@'+e(x.p.handle)+'</small>',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
- rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});Route.hash='';location.reload()})}},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
+ if(me&&!all[me.id])all[me.id]={p:me};
+ Object.keys(all).forEach(function(id){var x=all[id],cur=me&&id===me.id;rows.push({av:x.p,h:'<b>'+e(x.p.display_name)+'</b><small>@'+e(x.p.handle)+'</small>',tail:cur?CHECK:'',on:cur?null:function(){save(function(){sb.auth.setSession(x.t).then(function(r){if(!r.error)return location.reload();return sb.auth.refreshSession({refresh_token:x.t.refresh_token}).then(function(r2){if(!r2.error)return location.reload();var q=L();delete q[id];W(q);alert('Could not switch: '+r2.error.message+'. Please log in to that account again.')})})})}})});
+ rows.push('-',{h:'Add an existing account',on:function(){save(function(){sb.auth.stopAutoRefresh();Object.keys(localStorage).forEach(function(k){/^sb-.*-auth-token$/.test(k)&&localStorage.removeItem(k)});Route.hash='';location.reload()})}},{h:'Manage accounts',on:manage},{h:'Log out @'+e(me&&me.handle),on:function(){var q=L();me&&delete q[me.id];W(q);logoutUser()}});
  show(a,rows)};
 })();
 ;
@@ -4822,6 +4856,11 @@ function plusHero(title, text) {
 }
 const plusBtn = (text, cls, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
+// the plans, side by side
+const PLUS_PLANS = [
+  { name: 'Basic', note: 'Every account starts here.', feats: [['text', 'Posts up to 500 characters'], ['edit', 'Edit posts for 15 minutes'], ['like', 'Replies, reposts, quotes and likes'], ['mail', 'Direct messages and group chats'], ['bm', 'Bookmarks, themes and accent colours']] },
+  { name: 'Plus', note: 'Free, once the owner approves.', feats: [['plusSeal', 'Blue checkmark, which you can switch off'], ['text', 'Longer posts: up to 1,000 characters'], ['edit', 'Edit posts for 1 hour']] }
+];
 async function openPlus() {
   if (!me) return;
   const [{ data: fresh }, { data: req, error }] = await Promise.all([
@@ -4829,21 +4868,34 @@ async function openPlus() {
     sb.from('plus_requests').select('*').eq('user_id', me.id).maybeSingle()]);
   if (error) return toast('Plus isn’t set up yet. Run update23.sql.', 'err');
   if (fresh) { Object.assign(me, fresh); applyOfficial(); }
-  const d = makeDlg('plusD'), card = el('div', 'plus-card');
-  card.innerHTML = plusHero('Drafts Plus', 'One plan. Ask the owner, and it’s yours once approved.') +
-    '<ul>' + [['✓', 'Blue checkmark', 'Next to your name. Switch it off any time.'], ['¶', 'Longer posts', 'Up to 1,000 characters instead of 500.'], ['✎', 'More time to edit', '1 hour instead of 15 minutes.']]
-      .map(p => '<li><i>' + p[0] + '</i><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></li>').join('') + '</ul>';
-  const get = plusBtn('Get Plus', 'plus-go', () => askPlus());
-  if (me.is_plus) { get.textContent = 'You have Plus'; get.disabled = true; }
-  else if (req && req.status === 'pending') { get.textContent = 'Request sent'; get.disabled = true; }
-  card.append(plusBtn('✕', 'plus-x', () => d.close()), get);
+  const d = plusDlg('wide'), card = el('div', 'plus-card plus-plans');
+  const head = el('header', 'pl-head'), seal = el('span', 'pl-logo'); seal.innerHTML = ICONS.badgeBlue;
+  head.append(seal, el('h2', null, 'Drafts Plus'), plusBtn('✕', 'plus-x', () => d.close()));
+  const grid = el('div', 'pl-grid');
+  PLUS_PLANS.forEach(plan => {
+    const isPlus = plan.name === 'Plus', box = el('section', 'pl-card' + (isPlus ? ' hot' : ''));
+    const top = el('div', 'pl-top'); top.append(el('b', null, plan.name));
+    if (isPlus) top.append(el('em', null, me.is_plus ? 'Your plan' : 'Recommended'));
+    const price = el('div', 'pl-price', '€0'); price.append(el('small', null, '/month'));
+    const waiting = !!req && req.status === 'pending';
+    const go = isPlus ? plusBtn(me.is_plus ? 'You have Plus' : waiting ? 'Request sent' : 'Get Plus', 'pl-btn', () => askPlus())
+      : plusBtn(me.is_plus ? 'Included' : 'Your current plan', 'pl-btn', () => {});
+    go.disabled = !isPlus || !!me.is_plus || waiting;
+    const list = el('ul');
+    plan.feats.forEach(([ico, text]) => { const li = el('li'), i = el('i'); i.innerHTML = SX_ICO[ico] || X_ICO[ico]; li.append(i, el('span', null, text)); list.appendChild(li); });
+    box.append(top, price, el('p', 'pl-note', plan.note), go, el('h4', null, isPlus ? 'Everything in Basic, and:' : 'What you get'), list);
+    grid.appendChild(box);
+  });
+  card.append(head, grid, el('p', 'pl-fine', 'Drafts Plus costs nothing and never renews or charges you. The owner approves requests and can remove Plus.'));
   if (me.is_admin) await plusAdmin(card);
+  d.textContent = '';
   d.append(card);
   if (!d.open) d.showModal();
 }
+function plusDlg(cls) { const d = makeDlg('plusD'); d.className = 'int-dlg' + (cls ? ' ' + cls : ''); return d; }
 
 function askPlus() {
-  const d = makeDlg('plusD'), card = el('div', 'plus-card'), note = el('textarea', 'plus-note');
+  const d = plusDlg(), card = el('div', 'plus-card'), note = el('textarea', 'plus-note');
   note.maxLength = 300; note.placeholder = 'Say something to the owner (optional)';
   card.innerHTML = '<h2>Send your request</h2><p>The owner sees your name and this message.</p>';
   const send = plusBtn('Send request', 'plus-go', async () => {
@@ -4889,7 +4941,7 @@ async function plusWatch() {
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, '1');
   } catch (e) { return; }
-  const d = makeDlg('plusD'), card = el('div', 'plus-card');
+  const d = plusDlg(), card = el('div', 'plus-card');
   card.innerHTML = plusHero('Welcome to Plus', 'You have been given the Plus subscription.');
   card.append(plusBtn('Nice', 'plus-go', () => d.close()));
   d.append(card);
