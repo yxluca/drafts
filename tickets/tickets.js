@@ -88,7 +88,7 @@ function ticketView(main, id) {
     const { data, error } = await sb.from('ticket_comments').select('*').eq('ticket_id', t.id).order('id');
     if (error) return toast('Couldn’t load the replies.', 'err');
     const had = replies.childElementCount, first = !replies.dataset.drawn; replies.dataset.drawn = 1;
-    replies.replaceChildren(...data.map((c, i) => { const m = message(c.user_id, c.created_at, c.body); if (!first && i >= had) m.classList.add('fresh'); return m; }));
+    replies.replaceChildren(...data.map((c, i) => { const m = message(c.user_id, c.created_at, c.body); if (first ? !document.body.classList.contains('intro') : i >= had) m.classList.add('fresh'); return m; }));
   }
   reply.onsubmit = async e => {
     e.preventDefault(); const v = ta.value.trim(); if (!v) return;
