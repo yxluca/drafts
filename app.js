@@ -39,6 +39,7 @@ const BADGE_PATH = "M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.96-3.96-1
 const BADGE_OUTER = BADGE_PATH.split("z")[0] + "z"; // outline only, the tick is drawn separately
 const ICONS = {
   badgeBlue: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1d9bf0" d="${BADGE_OUTER}"/><path d="M8.3 12.4l2.5 2.5 4.9-5.3" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  badgeDev: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#10b981" d="${BADGE_OUTER}"/><path d="M8.3 12.4l2.5 2.5 4.9-5.3" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   badgeGold: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f4b400" d="${BADGE_OUTER}"/><path d="M8.3 12.4l2.5 2.5 4.9-5.3" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   heart: `<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
   heartFill: `<svg class="ico ico-sm" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
@@ -142,7 +143,7 @@ async function logoutUser() {
 
 function getVerifyType(p) {
   if (!p) return 'none';
-  if (p.verify_type === 'gold' || p.verify_type === 'blue') return p.verify_type;
+  if (['gold', 'blue', 'dev'].includes(p.verify_type)) return p.verify_type;
   return p.verified ? 'blue' : 'none';
 }
 
@@ -150,9 +151,9 @@ function verifyBadgeEl(p) {
   if (!p || p.show_badge === false) return null;
   const vt = getVerifyType(p) === 'none' && p.is_plus ? 'blue' : getVerifyType(p);
   if (vt === 'none') return null;
-  const s = el('span', 'check check-' + (vt === 'gold' ? 'gold' : 'blue'));
-  s.title = vt === 'gold' ? 'Verified organization' : 'Verified';
-  s.innerHTML = vt === 'gold' ? ICONS.badgeGold : ICONS.badgeBlue;
+  const s = el('span', 'check check-' + vt);
+  s.title = vt === 'gold' ? 'Verified organization' : vt === 'dev' ? 'Developer' : 'Verified';
+  s.innerHTML = vt === 'gold' ? ICONS.badgeGold : vt === 'dev' ? ICONS.badgeDev : ICONS.badgeBlue;
   return s;
 }
 
@@ -3045,7 +3046,7 @@ async function adMembers(pane, selId) {
     if (!u) { ed.appendChild(adEmpty('Select a member', 'Edit their profile, verification, username and moderation status.')); return; }
     const self = u.id === me.id, wasBan = isCurrentlyBanned(u), wasRev = !!u.under_review && !wasBan;
     const S = { name: u.display_name || '', handle: u.handle || '', bio: u.bio || '', location: u.location || '', website: u.website || '', color: /^#[0-9a-fA-F]{6}$/.test((u.color || '').trim()) ? (u.color || '').trim().toLowerCase() : '#38bdf8', avatar_shape: ['circle', 'rounded', 'square'].includes((u.avatar_shape || '').trim().toLowerCase()) ? (u.avatar_shape || '').trim().toLowerCase() : 'circle', avatar_url: u.avatar_url || '', banner_url: u.banner_url || '', avFile: null, avPreview: '', avRemove: false, bnFile: null, bnPreview: '', bnRemove: false,
-      badge: u.badge || '', vt: getVerifyType(u), aff: u.affiliated_handle || '', bt: u.is_bug_tester ? 'yes' : 'no', hid: u.is_hidden ? 'hidden' : 'visible',
+      badge: u.badge || '', plus: !!u.is_plus, vt: getVerifyType(u), aff: u.affiliated_handle || '', bt: u.is_bug_tester ? 'yes' : 'no', hid: u.is_hidden ? 'hidden' : 'visible',
       status: wasBan ? 'ban' : wasRev ? 'review' : 'good', reason: wasBan ? (u.ban_reason || '') : wasRev ? (u.notice_text || '') : '', dur: wasBan ? (u.banned_until ? 'keep' : 'perm') : '24h', n: '3', unit: 'days', abs: '', unban: '', withdraw: false };
     const root = el('div', 'ad-ed me'), nav = el('div', 'me-top'), oi = order.indexOf(u.id);
     const grid = el('div', 'me-grid'), main = el('div', 'me-main');
@@ -3403,8 +3404,9 @@ async function adMembers(pane, selId) {
     const inAff = el('input', 'ad-in'); inAff.value = S.aff; inAff.placeholder = 'org_handle (optional)'; inAff.oninput = () => { S.aff = inAff.value; recompute(); };
     const g2 = el('div', 'ad-grid'); g2.append(adField('Role / title badge', inBadge), adField('Affiliated with', adAt(inAff)));
     const sec2 = adSec('Badges & visibility', g2);
-    sec2.append(el('h5', 'ad-sub', 'Verification'), adRadios([['none', 'None', 'No checkmark.'], ['blue', 'Blue', 'Verified person.', '#1d9bf0'], ['gold', 'Gold', 'Organisation or notable account.', '#f7b500']], S.vt, v => { S.vt = v; recompute(); }));
+    sec2.append(el('h5', 'ad-sub', 'Verification'), adRadios([['none', 'None', 'No checkmark.'], ['blue', 'Blue', 'Verified person.', '#1d9bf0'], ['gold', 'Gold', 'Organisation or notable account.', '#f7b500'], ['dev', 'Developer', 'Builds or works on Drafts.', '#10b981']], S.vt, v => { S.vt = v; recompute(); }));
     sec2.appendChild(el('h5', 'ad-sub', 'Access'));
+    sec2.appendChild(adSwitch('Drafts Plus', 'Longer posts, a longer edit window and a blue checkmark. No request needed.', S.plus, v => { S.plus = v; recompute(); }));
     if (!u.is_admin) sec2.appendChild(adSwitch('Bug tester', 'Can use bug tickets, without admin access.', S.bt === 'yes', v => { S.bt = v ? 'yes' : 'no'; recompute(); }));
     sec2.appendChild(adSwitch('Hide this account', 'It looks like it doesn’t exist to everyone but admins and the owner.', S.hid === 'hidden', v => { S.hid = v ? 'hidden' : 'visible'; recompute(); }));
     panes.access.appendChild(secD(sec2, 'Verification, titles, tester access and whether the account can be seen.'));
@@ -3498,6 +3500,7 @@ async function adMembers(pane, selId) {
       else if (S.bnRemove && (u.banner_url || '')) p.banner_url = null;
       if (S.badge.trim() !== (u.badge || '')) p.badge = S.badge.trim();
       if (S.vt !== getVerifyType(u)) { p.verify_type = S.vt; p.verified = S.vt !== 'none'; }
+      if (S.plus !== !!u.is_plus) p.is_plus = S.plus;
       const aff = S.aff.replace(/^@+/, '').trim().toLowerCase(); if (aff !== (u.affiliated_handle || '')) p.affiliated_handle = aff;
       if (!u.is_admin && (S.bt === 'yes') !== !!u.is_bug_tester) p.is_bug_tester = S.bt === 'yes';
       if ((S.hid === 'hidden') !== !!u.is_hidden) p.is_hidden = S.hid === 'hidden';
