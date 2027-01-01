@@ -1474,8 +1474,8 @@ html:not([data-theme]) body{background-image:none}
 html:not([data-theme]) body::before{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:-1;pointer-events:none;
   background:radial-gradient(circle at 15% 0%,var(--ambient-1),transparent 35%),radial-gradient(circle at 85% 10%,var(--ambient-2),transparent 35%)}
 
-/* ===== Sign in / sign up: "Live Draft". Flat on purpose: a feed on the left, a sheet of paper on the right ===== */
-.signin{isolation:isolate;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;min-height:100dvh;background:var(--bg)}
+/* ===== Sign in / sign up: "Live Draft". Calm on purpose: a feed on the left, a sheet of paper on the right ===== */
+.signin{isolation:isolate;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;min-height:100dvh}   /* no background: the Midnight glow shows through, like the rest of Drafts */
 .signin.hide{display:none}
 .signin-side{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:26px;padding:36px clamp(24px,5vw,72px);-webkit-user-select:none;user-select:none;cursor:default}
 .signin-side>*{width:100%;max-width:480px}
