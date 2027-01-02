@@ -456,3 +456,10 @@ html.d13-wide body.dm-chat .t13 .nav .nav-count { left:auto; }
 
 /* room for the scrollbar is kept on every page, so nothing shifts between the timeline and Messages */
 html.d13 { scrollbar-gutter:stable; }
+
+/* the column is as wide as the picture, with clear room before the text */
+html.d13 .post:not(.detail-focus) .post-row { gap:10px; }
+html.d13 .post:not(.detail-focus) .post-av-col { width:48px; }
+
+/* the tick stays a cut-out when Plus is hovered in the cog menu, instead of vanishing into the seal */
+html.d13-wide .t13-menu #navPlus:hover svg path[stroke] { stroke:var(--accent); }
