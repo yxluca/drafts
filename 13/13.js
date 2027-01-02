@@ -187,27 +187,51 @@
   const bar = make('div', 'a13-bar', '<div class="w13">' + PEN + '<a href="./">Regular Drafts</a></div>');
   const tweet = (c, who, t) => '<li><i style=\'background:' + blank(COLOURS[c]) + '\'></i><p><b>' + who + '</b>' + t + '</p></li>';
   const feed = tweet(0, 'sam', 'movie night on friday?') + tweet(2, 'alex', 'that trip was unreal') + tweet(3, 'mia', 'posting before i overthink it') + tweet(0, 'sam', 'who has the photos');
+  // two phones of the time: status bar, app bar, timeline, tab bar and a home button
+  const status = '<div class="sb13"><span>●●●●○ <em>Drafts</em></span><b>9:41</b><span class="bat13"></span></div>';
+  const tabs = '<footer>' + ['home', 'connect', 'discover', 'me'].map(n => '<span>' + G13.ico(n) + '</span>').join('') + '</footer>';
+  const phone = (cls, title, body) => '<div class="a13-phone ' + cls + '"><span class="cam"></span><span class="ear"></span><div class="scr">' + status +
+    '<header>' + title + G13.ico('compose') + '</header><div class="tl">' + body + '</div>' + tabs + '</div><span class="hb"></span></div>';
+  const photo = '<svg class="pic" viewBox="0 0 100 80" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky13" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#2d3a6e"/><stop offset=".55" stop-color="#c4608a"/><stop offset="1" stop-color="#f7b267"/></linearGradient></defs>' +
+    '<rect width="100" height="80" fill="url(#sky13)"/><circle cx="68" cy="46" r="10" fill="#ffe3a3"/><path d="M0 58 22 38l18 18 16-12 22 18 22-14v32H0z" fill="#3b2b52"/><path d="M0 68c20-9 40 4 60-2s28-6 40-1v15H0z" fill="#1c1630"/></svg>';
   const welcome = make('div', 'a13-welcome',
     '<div class="a13-text"><h1>Welcome to Drafts.</h1><p>Say it before you overthink it, and see what your friends are up to.</p></div>' +
-    '<div class="a13-phones" aria-hidden="true"><div class="a13-phone one"><div class="scr"><header>Home</header><ul>' + feed + '</ul></div></div>' +
-    '<div class="a13-phone two"><div class="scr"><header>Draft</header><ul>' + tweet(3, 'mia', 'the night we all said one more episode') + '</ul><div class="pic"></div></div></div></div>' +
-    '<div class="a13-get"><button type="button">Install the <b>Drafts app</b></button><a href="blog/">Read the blog</a></div>');
+    '<div class="a13-phones" aria-hidden="true">' + phone('one', 'Home', '<ul>' + feed + '</ul>') +
+    phone('two', 'Draft', '<ul>' + tweet(3, 'mia', 'the night we all said one more episode') + '</ul>' + photo) + '</div>' +
+    '<div class="a13-get"><button type="button" aria-label="Install the Drafts app">' + PEN + '<span><small>Install the</small><b>Drafts app</b></span></button><a href="blog/">Read the blog</a></div>');
   welcome.querySelector('.a13-get button').onclick = () => openInstall();
-  const join = make('div', 'a13-join',
-    '<h2>New to Drafts? <span>Sign up</span></h2><div><input placeholder="Full name" maxlength="30" autocomplete="off" aria-label="Full name">' +
-    '<input placeholder="Username" maxlength="20" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Username">' +
-    '<button type="button">Sign up for Drafts</button></div>');
-  join.querySelector('button').onclick = () => {
-    const [name, handle] = join.querySelectorAll('input');
-    $id('aSwap').click(); $id('aName').value = name.value; $id('aHandle').value = handle.value; $id('aName').focus();
+
+  /* sign up on the spot: everything an account needs is in this one box */
+  const field = (label, type, auto, max) => '<input type="' + type + '" placeholder="' + label + '" aria-label="' + label + '" autocomplete="' + auto + '" autocapitalize="off" spellcheck="false"' + (max ? ' maxlength="' + max + '"' : '') + '>';
+  const join = make('form', 'a13-join',
+    '<h2>New to Drafts? <span>Sign up</span></h2><div>' + field('Full name', 'text', 'name', 30) + field('Username', 'text', 'off', 20) +
+    field('Email', 'email', 'email') + field('Password', 'password', 'new-password') +
+    '<p class="err13" role="alert"></p><button type="submit">Sign up for Drafts</button></div>');
+  join.noValidate = true;
+  join.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); join.requestSubmit(); } });
+  join.onsubmit = async e => {
+    e.preventDefault();
+    const [name, handle, email, password] = [...join.querySelectorAll('input')].map((i, n) => n === 3 ? i.value : i.value.trim());
+    const err = join.querySelector('.err13'), go = join.querySelector('button'), who = handle.replace(/^@+/, '');
+    const fail = m => { err.textContent = m; go.disabled = false; };
+    if (go.disabled) return;
+    err.textContent = '';
+    if (!name) return fail('Enter your name.');
+    if (!/^\w{2,20}$/.test(who)) return fail('Username: 2-20 letters, numbers or _');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return fail('Enter a valid email.');
+    if (password.length < 6) return fail('Password needs at least 6 characters.');
+    go.disabled = true;
+    const { data: problem } = await sb.rpc('handle_problem', { p_handle: who });
+    if (problem) return fail(problem);
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { handle: who, name, color: '#38bdf8' } } });
+    if (error) return fail(error.message);
+    if (!data.session) fail('Check your email to confirm, then sign in.');
   };
   const right = make('div', 'a13-right'); right.append(form, join);
   const main = make('div', 'a13-main w13'); main.append(welcome, right);
   const foot = make('footer', 'a13-foot', '<span>© 2013 Drafts</span><a href="./">Regular Drafts</a><a href="blog/">Blog</a><a href="blog/the-history-of-drafts">History</a><a href="tickets/">Help</a>');
   auth.prepend(bar, main); auth.append(foot);
-  // while someone is signing up, the second box would only be in the way
-  const steps = $id('aSteps'), syncJoin = () => join.classList.toggle('hide', !steps.classList.contains('hide'));
-  new MutationObserver(syncJoin).observe(steps, { attributes: true }); syncJoin();
 
   /* ---------- signed in, wide screens ---------- */
   if (!wide) return;

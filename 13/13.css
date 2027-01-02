@@ -43,20 +43,44 @@ html.d13 .a13-text { padding:74px 24px 0; max-width:270px; }
 html.d13 .a13-text h1 { font-size:21px; font-weight:700; color:#333; margin-bottom:6px; letter-spacing:0; }
 html.d13 .a13-text p { color:#999; line-height:1.35; }
 html.d13 .a13-get { position:absolute; left:24px; bottom:22px; display:flex; align-items:center; gap:14px; }
-html.d13 .a13-get button { background:#000; color:#fff; border:1px solid #666; border-radius:5px; padding:10px 14px; font-size:13px; }
+html.d13 .a13-welcome, html.d13 .a13-join h2, html.d13 .a13-foot span { user-select:none; -webkit-user-select:none; cursor:default; }
+/* the badge, shaped like the store badges of the day */
+html.d13 .a13-get button { display:flex; align-items:center; gap:8px; height:42px; padding:0 14px 0 10px; background:#000; color:#fff; border:1px solid #a6a6a6; border-radius:6px; text-align:left; cursor:pointer; }
+html.d13 .a13-get button svg { width:26px; height:26px; color:#fff; }
+html.d13 .a13-get button small { display:block; font-size:9px; line-height:11px; }
+html.d13 .a13-get button b { display:block; font-size:18px; font-weight:400; line-height:21px; white-space:nowrap; }
 html.d13 .a13-get a { color:#0084b4; font-size:12px; }
-html.d13 .a13-phones { position:absolute; right:10px; top:-22px; width:225px; height:300px; }
-html.d13 .a13-phone { position:absolute; width:128px; height:268px; padding:30px 7px; background:#111; border:2px solid #444; border-radius:22px; box-shadow:0 6px 14px rgba(0,0,0,.35); }
-html.d13 .a13-phone::before { content:""; position:absolute; top:13px; left:50%; width:34px; height:5px; margin-left:-17px; border-radius:3px; background:#333; }
-html.d13 .a13-phone::after { content:""; position:absolute; bottom:7px; left:50%; width:16px; height:16px; margin-left:-8px; border-radius:50%; border:1px solid #555; }
-html.d13 .a13-phone.one { left:0; top:0; } html.d13 .a13-phone.two { left:90px; top:26px; }
-html.d13 .a13-phone .scr { height:100%; overflow:hidden; background:#fff; }
-html.d13 .a13-phone header { background:var(--accent); color:#fff; font-size:9px; font-weight:700; padding:4px 6px; }
+
+/* the phones */
+html.d13 .a13-phones { position:absolute; right:14px; top:-24px; width:238px; height:312px; pointer-events:none; }
+html.d13 .a13-phone { position:absolute; width:134px; height:280px; padding:34px 6px 40px; box-sizing:border-box; border-radius:23px; }
+html.d13 .a13-phone.one { left:0; top:0; background:linear-gradient(145deg,#fdfdfd,#e4e5e7 55%,#f4f4f5); box-shadow:0 0 0 2px #b9bbbe, inset 0 0 0 1px #fff, 0 10px 22px rgba(0,0,0,.32); }
+html.d13 .a13-phone.two { left:100px; top:28px; background:linear-gradient(145deg,#3a3b3e,#141415 55%,#242527); box-shadow:0 0 0 2px #6d6f74, inset 0 0 0 1px #000, 0 10px 22px rgba(0,0,0,.4); }
+html.d13 .a13-phone::before, html.d13 .a13-phone::after { content:""; position:absolute; left:-4px; width:2px; border-radius:2px 0 0 2px; background:#8d9095; }
+html.d13 .a13-phone::before { top:46px; height:14px; }
+html.d13 .a13-phone::after { top:68px; height:46px; background:repeating-linear-gradient(#8d9095 0 20px,transparent 20px 26px); }
+html.d13 .a13-phone .cam { position:absolute; top:14px; left:36px; width:6px; height:6px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#5b7aa8,#0b0d12 60%); }
+html.d13 .a13-phone .ear { position:absolute; top:15px; left:50%; width:30px; height:4px; margin-left:-15px; border-radius:3px; background:#55575b; box-shadow:inset 0 1px 1px #000; }
+html.d13 .a13-phone .hb { position:absolute; bottom:8px; left:50%; width:25px; height:25px; margin-left:-13px; box-sizing:border-box; border-radius:50%; border:1.5px solid #6d6f74; }
+html.d13 .a13-phone.one .hb { border-color:#b9bbbe; }
+html.d13 .a13-phone .hb::after { content:""; position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-4px; border:1px solid currentColor; border-radius:2px; color:#999; }
+html.d13 .a13-phone .scr { display:flex; flex-direction:column; height:100%; overflow:hidden; background:#fff; box-shadow:0 0 0 1px #000; }
+html.d13 .a13-phone .sb13 { display:flex; align-items:center; justify-content:space-between; height:10px; padding:0 4px; background:var(--accent); color:#fff; font-size:5.5px; }
+html.d13 .a13-phone .sb13 em { font-style:normal; margin-left:1px; }
+html.d13 .a13-phone .sb13 b { position:absolute; left:50%; transform:translateX(-50%); }
+html.d13 .a13-phone .bat13 { width:9px; height:4px; background:#fff; border-radius:1px; box-shadow:1.5px 0 0 -1px #fff; }
+html.d13 .a13-phone header { position:relative; display:block; background:var(--accent); color:#fff; font-size:9px; font-weight:700; text-align:center; padding:4px 6px 6px; }
+html.d13 .a13-phone header svg { position:absolute; right:6px; top:4px; width:10px; height:10px; }
+html.d13 .a13-phone .tl { flex:1; min-height:0; overflow:hidden; }
 html.d13 .a13-phone ul { list-style:none; margin:0; padding:0; }
 html.d13 .a13-phone li { display:flex; gap:4px; padding:5px; border-bottom:1px solid #eee; font-size:7.5px; line-height:1.3; color:#333; }
 html.d13 .a13-phone li i { flex:none; width:18px; height:18px; border-radius:3px; }
 html.d13 .a13-phone li b { display:block; }
-html.d13 .a13-phone .pic { height:96px; margin:6px; border-radius:3px; background:color-mix(in srgb,var(--accent) 55%,#000); }
+html.d13 .a13-phone .pic { display:block; width:calc(100% - 10px); height:96px; margin:5px; border-radius:3px; }
+html.d13 .a13-phone footer { display:flex; justify-content:space-around; align-items:center; height:20px; background:#f6f6f7; border-top:1px solid #d5d5d8; color:#9a9a9f; }
+html.d13 .a13-phone footer svg { width:10px; height:10px; }
+html.d13 .a13-phone footer span:first-child { color:var(--accent); }
+html.d13 .a13-phone footer span { display:flex; }
 html.d13 .a13-right { display:grid; gap:12px; }
 html.d13 .signin-main { display:block; background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:4px; padding:12px; min-height:0; }
 html.d13 .signin-form { width:auto; max-width:none; padding:0; margin:0; background:none; border:0; box-shadow:none; transform:none; animation:none; }
@@ -70,7 +94,10 @@ html.d13 .signin-go, html.d13 .a13-join button { border-radius:4px; font-size:13
 html.d13 .signin-back, html.d13 .signin-swap { display:inline-block; background:none; border:0; padding:0; margin:6px 10px 0 0; width:auto; color:#0084b4; font-size:12px; font-weight:400; }
 html.d13 .signin-back.hide, html.d13 .signin-swap.hide { display:none; }
 html.d13 .a13-join { background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:4px; }
-html.d13 .a13-join.hide { display:none; }
+html.d13 #aSwap { display:none; }
+html.d13 .a13-join .err13 { margin:0; color:var(--danger); font-size:12px; }
+html.d13 .a13-join .err13:empty { display:none; }
+html.d13 .a13-join button:disabled { opacity:.6; }
 html.d13 .a13-join h2 { font-size:16px; font-weight:400; color:#333; padding:11px 12px; border-bottom:1px solid #e8e8e8; }
 html.d13 .a13-join h2 span { color:#999; }
 html.d13 .a13-join div { display:grid; gap:6px; padding:12px; }
@@ -463,3 +490,5 @@ html.d13 .post:not(.detail-focus) .post-av-col { width:48px; }
 
 /* the tick stays a cut-out when Plus is hovered in the cog menu, instead of vanishing into the seal */
 html.d13-wide .t13-menu #navPlus:hover svg path[stroke] { stroke:var(--accent); }
+html.d13 .a13-phone.two::before { background:#55575c; }
+html.d13 .a13-phone.two::after { background:repeating-linear-gradient(#55575c 0 20px,transparent 20px 26px); }

@@ -104,6 +104,12 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
     await check(`${setup}: Drafts13 sign-in`, visit(false, '13/', async p => {
       must(await p.isVisible('.a13-bar') && await p.isVisible('#aGo'), 'the 2013 sign-in page does not show');
       must((await p.innerText('.a13-foot')).includes('2013 Drafts'), 'the copyright is not 2013');
+      must(!await p.isVisible('#aSwap'), 'modern Drafts sign up is still offered');
+      await p.evaluate(() => { sb.auth.signUp = async a => { window.sent = a; return { data: { session: null }, error: null }; }; });
+      for (const [label, value] of [['Full name', 'Sam'], ['Username', 'newsam'], ['Email', 'sam@example.com'], ['Password', 'longenough']]) await p.fill(`.a13-join input[aria-label="${label}"]`, value);
+      await p.click('.a13-join button'); await p.waitForTimeout(700);
+      const sent = await p.evaluate(() => window.sent);
+      must(sent && sent.email === 'sam@example.com' && sent.options.data.handle === 'newsam', 'signing up from the box sends nothing');
       const [field, show] = [await p.locator('#aPass').boundingBox(), await p.locator('#aShow').boundingBox()];
       must(show.y > field.y && show.y + show.height < field.y + field.height, '"Show" sticks out of the password field');
     }));
