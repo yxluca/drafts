@@ -492,3 +492,24 @@ html.d13 .post:not(.detail-focus) .post-av-col { width:48px; }
 html.d13-wide .t13-menu #navPlus:hover svg path[stroke] { stroke:var(--accent); }
 html.d13 .a13-phone.two::before { background:#55575c; }
 html.d13 .a13-phone.two::after { background:repeating-linear-gradient(#55575c 0 20px,transparent 20px 26px); }
+
+/* Plus requests: a 2013 box in the middle of the page, not a drawer */
+html.d13 dialog.int-dlg.plus-side { margin:auto; width:min(520px,calc(100vw - 20px)); height:fit-content; max-height:calc(100dvh - 40px); border:0; border-radius:6px; background:#fff; color:#333; box-shadow:0 3px 7px rgba(0,0,0,.3); overflow-y:auto; }
+html.d13 dialog.int-dlg.plus-side > * { border-radius:0; box-shadow:none; }
+html.d13 .plus-side .ps-head { position:relative; justify-content:center; min-height:44px; padding:0 44px; border-bottom:1px solid #e8e8e8; }
+html.d13 .plus-side .ps-head h2 { font-size:16px; font-weight:700; }
+html.d13 .plus-side .ps-head .plus-x { position:absolute; right:8px; top:8px; width:28px; height:28px; }
+html.d13 .plus-side .ps-tabs { gap:6px; padding:10px 15px; background:#f5f8fa; border-bottom:1px solid #e8e8e8; }
+html.d13 .plus-side .ps-tabs button { flex:none; align-items:center; gap:6px; height:30px; padding:0 12px; border:1px solid #ccc; border-radius:4px; background:linear-gradient(#fff,#e2e2e2); color:#333; font-size:12px; font-weight:700; text-shadow:0 1px 0 #fff; }
+html.d13 .plus-side .ps-tabs button.on { background:linear-gradient(var(--b-top),var(--b-bot)); border-color:var(--b-line); color:#fff; text-shadow:0 -1px 0 rgba(0,0,0,.25); }
+html.d13 .plus-side .ps-tabs b { min-width:16px; padding:0 4px; border-radius:3px; background:rgba(0,0,0,.14); color:inherit; font-size:11px; line-height:16px; }
+html.d13 .plus-side .ps-list { gap:0; padding:0; }
+html.d13 .plus-side .ps-card { padding:12px 15px; border:0; border-bottom:1px solid #e8e8e8; border-radius:0; background:#fff; font-size:13px; }
+html.d13 .plus-side .ps-card:last-child { border-bottom:0; }
+html.d13 .plus-side .ps-who small { color:#999; }
+html.d13 .plus-side .ps-note { margin-top:8px; }
+html.d13 .plus-side .ps-acts { justify-content:flex-end; gap:6px; margin-top:8px; }
+html.d13 .plus-side .ps-acts button { flex:none; min-width:84px; height:30px; padding:0 12px; border:1px solid #ccc; border-radius:4px; background:linear-gradient(#fff,#e2e2e2); color:#333; font-size:13px; font-weight:700; text-shadow:0 1px 0 #fff; }
+html.d13 .plus-side .ps-acts button.ok { background:linear-gradient(var(--b-top),var(--b-bot)); border-color:var(--b-line); color:#fff; text-shadow:0 -1px 0 rgba(0,0,0,.25); }
+html.d13 .plus-side .ps-acts button.rm { color:var(--danger); }
+html.d13 .plus-side .ps-empty { padding:32px 15px; color:#999; font-size:13px; }
