@@ -969,7 +969,7 @@ async function adReports(pane, quiet) {
       const q = el('div', 'ad-quote'), subj = post ? profilesById[post.user_id] : tp;
       if (subj) { const qh = el('div', 'ad-quote-h'), qa = avatar(subj); qa.onclick = null; qh.append(qa, el('b', null, subj.display_name), el('span', null, '@' + subj.handle)); q.appendChild(qh); }
       q.appendChild(el('div', null, post ? (post.body || '(media)').slice(0, 280) : tp ? tp.bio || 'No bio' : 'This target is no longer available.'));
-      if (post && post.image_url) { const im = el('img', 'ad-img'); im.src = post.image_url; im.alt = ''; q.appendChild(im); }
+      if (post && post.image_url) [post.image_url, ...(post.more_images || [])].forEach(u => { const im = el('img', 'ad-img'); im.src = u; im.alt = ''; q.appendChild(im); });
       main.appendChild(q);
       const act = el('div', 'ad-act'), target = post ? post.user_id : r.profile_id;
       act.appendChild(adBtn('View', 'ghost', () => { if (post) openPostDetail(post.id); else if (tp) openProfile(tp.handle); }));
