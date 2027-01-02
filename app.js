@@ -2553,8 +2553,8 @@ function clearAttachments(modal) {
   showAttachments(modal);
 }
 // ===== GIF picker (GIPHY) =====
-// Paste a GIPHY API key here to switch the GIF button on. It is meant to be public, like the Supabase publishable key.
-const GIPHY_KEY = window.DRAFTS_GIPHY_KEY || '';
+// An empty key hides the GIF button. The key is meant to be public, like the Supabase publishable key.
+const GIPHY_KEY = window.DRAFTS_GIPHY_KEY || 'bfpSnXPIytODjdVXkmBH8cbpvEY4Fp3j';
 const GIF_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 10H8.5a1.5 1.5 0 0 0-1.5 1.5v1A1.5 1.5 0 0 0 8.5 14H10v-2H9"/><path d="M13 10v4M16 14v-4h2M16 12h1.5"/></svg>';
 function openGifPicker(list, changed) {
   if (list.length >= MAX_PHOTOS) return toast('Up to ' + MAX_PHOTOS + ' photos per post', 'err');
