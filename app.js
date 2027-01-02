@@ -22,11 +22,6 @@ const LOCAL_META_KEY = 'drafts_post_meta_v1';
 function getLocalMeta() {
   try { return JSON.parse(localStorage.getItem(LOCAL_META_KEY) || '{}'); } catch { return {}; }
 }
-function setLocalMeta(postId, meta) {
-  const m = getLocalMeta();
-  m[postId] = { ...(m[postId] || {}), ...meta };
-  localStorage.setItem(LOCAL_META_KEY, JSON.stringify(m));
-}
 function getRepostOfId(p) {
   return p.repost_of_id || getLocalMeta()[p.id]?.repost_of_id || null;
 }
@@ -413,8 +408,6 @@ async function refreshReportCount() {
 
 /* ===== Direct messages (needs sql/update13_dms.sql) ===== */
 const dm = { pins: new Set(), convs: [], mem: {}, unread: {}, msgs: [], list: null, replyTo: null, more: false, ch: null, loaded: false, urls: {}, seq: 0, last: null, split: null, shown: '', ready: null, pend: [], drawList: null, titleEl: null, react: {}, typCh: null, typReady: false, typers: {}, typEl: null, typSent: 0 };
-// true while the Messages view is on screen and already built for the conversation in the URL
-const dmOpen = () => !!(dm.split && dm.split.isConnected && dm.shown === (view.cid || ''));
 const mySeat = id => (dm.mem[id] || []).find(m => m.user_id === me.id) || {};
 const otherOf = c => (dm.mem[c.id] || []).map(m => profilesById[m.user_id]).find(p => p && p.id !== me.id);
 const dmTitle = c => c.is_group ? (c.name || 'Group') : (otherOf(c)?.display_name || 'Unknown');
@@ -3425,7 +3418,6 @@ addEventListener('click', e => {
 }, true);
 
 // ===== v16 additions: edit post, alt text, muted words, server notifications, trending, data export =====
-function editIconSvg() { return '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'; }
 function openPostEditor(post) {
   const d = makeDlg('editPostD'), box = el('div', 'int-box');
   const h = el('div', 'int-head'); h.appendChild(el('strong', null, 'Edit post'));
