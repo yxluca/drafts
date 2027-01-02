@@ -2432,3 +2432,25 @@ html[data-glow] body{background-image:none}
 html[data-glow] body::before{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:-1;pointer-events:none;
   background:radial-gradient(circle at 12% 0%,var(--ambient-1),transparent 42%),radial-gradient(circle at 88% 8%,var(--ambient-2),transparent 42%),radial-gradient(circle at 50% 110%,rgba(var(--accent-rgb),.14),transparent 45%)}
 .pv-daylight{background:linear-gradient(135deg,#d6effd,#f7f8fe 52%,#e2e0fc);--pt:#121528}
+
+/* ===== Plus requests: a panel from the side ===== */
+.pl-inbox{display:flex;align-items:center;gap:8px;margin:-10px auto 18px;padding:8px 16px;border-radius:999px;border:1px solid var(--border-strong);font-weight:600}
+.pl-inbox b,.ps-tabs b{min-width:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;line-height:20px;text-align:center}
+dialog.int-dlg.plus-side{margin:0 0 0 auto;width:min(390px,100vw);height:100%;height:100dvh;max-height:100dvh;border-radius:20px 0 0 20px;border-width:0 0 0 1px;overflow-y:auto}
+dialog.int-dlg.plus-side[open]{animation:ps-in .3s cubic-bezier(.22,1,.36,1)}
+@keyframes ps-in{from{translate:100% 0}to{translate:0 0}}
+.ps-head{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 8px}.ps-head h2{font-size:21px}
+.ps-head .plus-x{position:static;color:var(--text);background:var(--hover)}
+.ps-tabs{display:flex;border-bottom:1px solid var(--border)}
+.ps-tabs button{flex:1;display:flex;justify-content:center;gap:8px;padding:12px;color:var(--muted);font-weight:600;border-bottom:3px solid transparent}
+.ps-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.ps-list{display:grid;gap:12px;padding:16px}
+.ps-card{padding:14px;border-radius:16px;border:1px solid var(--border);background:var(--input-bg);transition:translate .25s,opacity .25s}
+.ps-card.gone-ok{translate:40px 0;opacity:0}.ps-card.gone-no{translate:-40px 0;opacity:0}
+.ps-top{display:flex;align-items:center;gap:10px}.ps-who{min-width:0;overflow-wrap:anywhere}.ps-who small{display:block;color:var(--muted)}
+.ps-note{margin-top:10px;overflow-wrap:anywhere}.ps-note.none{color:var(--muted);font-style:italic}
+.ps-acts{display:flex;gap:8px;margin-top:12px}
+.ps-acts button{flex:1;padding:9px;border-radius:999px;border:1px solid var(--border-strong);font-weight:600}
+.ps-acts button.ok{background:var(--accent);border-color:var(--accent);color:#fff}
+.ps-acts button.rm{color:var(--danger)}
+.ps-empty{color:var(--muted);text-align:center;padding:40px 10px}
