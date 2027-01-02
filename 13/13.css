@@ -448,3 +448,11 @@ html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x):is(:hover,:focus,:focus-vis
 html.d13 .int-box input[type=text], html.d13 .int-box input:not([type]) { border:1px solid #ccc; border-radius:3px; padding:5px 8px; font-size:13px; }
 html.d13 .pl-price { font-size:26px; } html.d13 .pl-price small { font-size:12px; }
 html.d13 .pl-card { border-radius:4px; padding:12px; } html.d13 .pl-card h4, html.d13 .pl-top b { font-size:13px; } html.d13 .pl-card li { font-size:12px; }
+
+/* an open chat folds modern Drafts' side menu into icons; the 2013 top bar keeps its names */
+html.d13-wide body.dm-chat .t13 .nav button { width:auto; gap:5px; padding:0 10px; }
+html.d13-wide body.dm-chat .t13 .nav button > span:not(.ps) { max-width:none; opacity:1; }
+html.d13-wide body.dm-chat .t13 .nav .nav-count { left:auto; }
+
+/* room for the scrollbar is kept on every page, so nothing shifts between the timeline and Messages */
+html.d13 { scrollbar-gutter:stable; }
