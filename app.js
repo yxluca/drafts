@@ -412,7 +412,7 @@ async function refreshReportCount() {
 }
 
 /* ===== Direct messages (needs sql/update13_dms.sql) ===== */
-const dm = { convs: [], mem: {}, unread: {}, msgs: [], list: null, replyTo: null, more: false, ch: null, loaded: false, urls: {}, seq: 0, last: null, split: null, shown: '', ready: null, pend: [], drawList: null, titleEl: null, react: {}, typCh: null, typReady: false, typers: {}, typEl: null, typSent: 0 };
+const dm = { pins: new Set(), convs: [], mem: {}, unread: {}, msgs: [], list: null, replyTo: null, more: false, ch: null, loaded: false, urls: {}, seq: 0, last: null, split: null, shown: '', ready: null, pend: [], drawList: null, titleEl: null, react: {}, typCh: null, typReady: false, typers: {}, typEl: null, typSent: 0 };
 // true while the Messages view is on screen and already built for the conversation in the URL
 const dmOpen = () => !!(dm.split && dm.split.isConnected && dm.shown === (view.cid || ''));
 const mySeat = id => (dm.mem[id] || []).find(m => m.user_id === me.id) || {};
@@ -423,11 +423,12 @@ const dmErr = e => toast((e && e.message) || 'Something went wrong', 'err');
 const scrollEnd = () => { if (dm.list) dm.list.scrollTop = dm.list.scrollHeight; };
 function loadDMs() { const my = ++dm.seq; return (dm.last = dmFetch(my)); }
 async function dmFetch(my) {
-  const [c, m, u] = await Promise.all([sb.from('dm_conversations').select('*').order('last_message_at', { ascending: false }), sb.from('dm_members').select('*'), sb.rpc('dm_unread')]);
+  const [c, m, u, pins] = await Promise.all([sb.from('dm_conversations').select('*').order('last_message_at', { ascending: false }), sb.from('dm_members').select('*'), sb.rpc('dm_unread'), sb.from('dm_pins').select('conversation_id')]);
   if (my !== dm.seq) return dm.last;   // a newer load is in flight: ignore this stale answer, wait for the newer one
   if (c.error || m.error) { dm.loaded = true; return; }   // keep what we already have rather than show a half-empty inbox
   dm.convs = c.data || []; dm.mem = {}; (m.data || []).forEach(x => (dm.mem[x.conversation_id] ||= []).push(x));
   if (!u.error) { dm.unread = {}; (u.data || []).forEach(x => dm.unread[x.conversation_id] = x.unread); }
+  if (!pins.error) dm.pins = new Set((pins.data || []).map(x => x.conversation_id));
   dm.loaded = true; dmBadge();
 }
 function dmBadge() {
@@ -544,6 +545,7 @@ function dmList(L) {
   const draw = () => {
     dm.q = q.value; list.textContent = ''; const s = q.value.trim().toLowerCase(), f = dm.filter || 'all';
     const cs = dm.convs.filter(c => (!s || dmTitle(c).toLowerCase().includes(s) || (!c.is_group && ((otherOf(c) || {}).handle || '').toLowerCase().includes(s))) && (f !== 'unread' || dm.unread[c.id]) && (f !== 'groups' || c.is_group));
+    cs.sort((a, b) => dm.pins.has(b.id) - dm.pins.has(a.id));   // pinned first, newest first within each
     cs.forEach(c => {
       const o = c.is_group ? null : otherOf(c), seat = mySeat(c.id), u = dm.unread[c.id];
       const r = el('div', 'dm-row' + (c.id === view.cid ? ' on' : '')), b = el('div', 'dm-rb'), top = el('div', 'dm-rt'), nm = el('div', 'dm-rn');
@@ -551,6 +553,7 @@ function dmList(L) {
       nm.appendChild(el('b', '', dmTitle(c)));
       const vb = o && verifyBadgeEl(o); if (vb) nm.appendChild(vb);
       if (o) nm.appendChild(el('span', 'dm-rh', '@' + o.handle));
+      if (dm.pins.has(c.id)) { const pn = el('span', 'dm-pin'); pn.title = 'Pinned'; pn.innerHTML = X_ICO.pin; nm.appendChild(pn); }
       top.append(nm, el('span', 'dm-rtm', ago(c.last_message_at)));
       const bot = el('div', 'dm-rb2'); bot.appendChild(el('div', 'dm-prev', c.last_preview || 'No messages yet'));
       if (seat.muted) { const bl = el('span', 'dm-bell'); bl.title = 'Muted'; bl.innerHTML = DM_ICO.bellOff; bot.appendChild(bl); }
@@ -576,7 +579,7 @@ async function renderChat(R) {
   const hd = el('div', 'dm-ch'), back = el('button', 'dm-round dm-back'), tt = el('div', 'dm-tt'), info = el('button', 'dm-round dm-info');
   back.title = 'Back'; back.innerHTML = ICONS.arrowLeft; back.onclick = () => { Route.hash = '#/messages'; };
   dmFillTitle(tt, c); info.title = 'Details'; info.setAttribute('aria-label', 'Details'); info.innerHTML = DM_ICO.info; info.onclick = () => dmInfo(cid);
-  hd.append(back, tt, info); const form = el('div', 'dm-form'); dm.list = el('div', 'dm-msgs'); dm.replyTo = null; R.append(hd, dm.list, form);
+  hd.append(back, tt, pinButton(cid), info); const form = el('div', 'dm-form'); dm.list = el('div', 'dm-msgs'); dm.replyTo = null; R.append(hd, dm.list, form);
   dm.titleEl = tt; dm.msgs = []; dm.more = false; dm.ready = null; dm.pend = []; dm.react = {};
   
   form.innerHTML = '<div class="dm-reply hide"></div><div class="dm-emoji hide" role="dialog" aria-label="Emoji picker"></div><div class="dm-bar"><label class="dm-att" title="Send a photo" aria-label="Send a photo">' + DM_ICO.image + '<input type="file" accept="image/*" hidden></label><div class="dm-pill2"><textarea rows="1" maxlength="2000" placeholder="Start a new message"></textarea><button type="button" class="dm-emo" title="Emoji" aria-label="Emoji" aria-expanded="false">' + DM_ICO.smile + '</button></div><button class="btn-post dm-send" disabled title="Send" aria-label="Send">' + DM_ICO.send + '</button></div>';
@@ -858,6 +861,9 @@ function dmInfo(cid) {
   const mu = el('button', 'dm-ab', mySeat(cid).muted ? 'Unmute notifications' : 'Mute notifications');
   mu.onclick = async () => { const v = !mySeat(cid).muted, r = await sb.from('dm_members').update({ muted: v }).eq('conversation_id', cid).eq('user_id', me.id); if (r.error) return dmErr(r.error); mySeat(cid).muted = v; dmBadge(); d.close(); };
   box.appendChild(mu);
+  const pin = el('button', 'dm-ab', dm.pins.has(cid) ? 'Unpin chat' : 'Pin chat');
+  pin.onclick = async () => { d.close(); await togglePin(cid); };
+  box.appendChild(pin);
   if (c.is_group) {
     if (owner) { const a = el('button', 'dm-ab', 'Add people'); a.onclick = () => { d.close(); dmPicker({ title: 'Add people', confirm: 'Add', exclude: mem.map(m => m.user_id), onDone: async ids => { const r = await sb.rpc('dm_add_members', { cid, uids: ids }); if (r.error) throw r.error; await loadDMs(); } }); }; box.appendChild(a); }
     const l = el('button', 'dm-ab danger', 'Leave group');
@@ -1386,14 +1392,15 @@ function buildQuoteCard(qPost) {
   qHdr.appendChild(el('span', 'handle', '@' + qAuthor.handle + ' · ' + ago(qPost.created_at)));
   card.appendChild(qHdr);
 
+  const into = qPost.blurred && !revealed.has(qPost.id) ? spoilerBox(card, qPost.id) : card;
   if (qPost.body) {
     const qBody = el('div', 'quote-body');
     renderBody(qBody, qPost.body, qPost.user_id);
-    card.appendChild(qBody);
+    into.appendChild(qBody);
   }
   if (qPost.image_url) {
-    if (qPost.more_images && qPost.more_images.length) card.appendChild(postMedia(qPost, false, false));
-    else { const qImg = el('img', 'post-img'); qImg.src = qPost.image_url; qImg.alt = qPost.image_alt || 'Image attached to post'; card.appendChild(qImg); }
+    if (qPost.more_images && qPost.more_images.length) into.appendChild(postMedia(qPost, false, false));
+    else { const qImg = el('img', 'post-img'); qImg.src = qPost.image_url; qImg.alt = qPost.image_alt || 'Image attached to post'; into.appendChild(qImg); }
   }
   return card;
 }
@@ -1618,7 +1625,9 @@ function postText(shown, focused) {
   return content;
 }
 
-function postExtras(body, shown, focused) {
+function postExtras(outer, shown, focused) {
+  // a blurred post draws everything into a covered box until it is tapped
+  const body = shown.blurred && !revealed.has(shown.id) ? spoilerBox(outer, shown.id) : outer;
   if (shown.body) body.appendChild(postText(shown, focused));
   if (shown.image_url) body.appendChild(postMedia(shown, focused));
   const pollBox = buildPollEl(shown); if (pollBox) body.appendChild(pollBox);
@@ -2097,7 +2106,7 @@ function renderProfile(feed, head) {
   }
   if (profileTab === 'media') {
     const grid = el('div', 'media-grid');
-    list.forEach(p => { const b = el('button'); b.type = 'button'; b.title = p.image_alt || 'Open post'; const i = el('img'); i.src = p.image_url; i.alt = p.image_alt || ''; i.loading = 'lazy'; b.appendChild(i); if (p.more_images && p.more_images.length) b.appendChild(el('span', 'media-n', String(p.more_images.length + 1))); b.onclick = () => openPostDetail(p.id); grid.appendChild(b); });
+    list.forEach(p => { const b = el('button'); b.type = 'button'; b.title = p.blurred ? 'Blurred post' : p.image_alt || 'Open post'; if (p.blurred) b.className = 'blur'; const i = el('img'); i.src = p.image_url; i.alt = p.blurred ? '' : p.image_alt || ''; i.loading = 'lazy'; b.appendChild(i); if (p.more_images && p.more_images.length) b.appendChild(el('span', 'media-n', String(p.more_images.length + 1))); b.onclick = () => openPostDetail(p.id); grid.appendChild(b); });
     feed.appendChild(grid); return;
   }
   list.forEach(p => feed.appendChild(postEl(p, { pinned: p === pin, isReply: profileTab === 'replies', showReplyContext: profileTab !== 'posts' })));
@@ -2361,7 +2370,7 @@ function openCompose(opts = {}) {
     const a = authorOf(replyTo), row = el('div', 'reply-orig'), col = el('div', 'post-av-col'), b = el('div', 'post-body');
     const av = avatar(a); av.onclick = null; col.appendChild(av);
     const head = nameLine(a); head.append(el('span', 'dot', '·'), el('span', 'time', ago(replyTo.created_at)));
-    b.append(head, el('div', 'content', replyTo.body || 'Photo'));
+    b.append(head, el('div', 'content', replyTo.blurred ? 'Blurred post' : replyTo.body || 'Photo'));
     const to = el('div', 'reply-target-label', 'Replying to '); to.appendChild(el('span', 'reply-handle', '@' + a.handle)); b.appendChild(to);
     row.append(col, b); ctx.appendChild(row);
   }
@@ -2588,6 +2597,7 @@ function showAttachments(modal) {
   syncSend(modal);
 }
 function clearAttachments(modal) {
+  resetExtras(modal);
   (modal ? modalPending : pending).splice(0).forEach(dropMedia);
   $(modal ? 'modalFile' : 'pFile').value = '';
   showAttachments(modal);
@@ -2678,6 +2688,9 @@ async function doPost(body, media, isModal=false) {
   btn.disabled = true;
   const wasCl = isOfficial(me) && (isModal ? clState.modal : clState.inline);
   if (wasCl && body.trim()) { body = '```changelog\n' + body.trim() + '\n```'; setCl(isModal, false); }
+  const extra = composeExtras[isModal ? 'modal' : 'inline'], later = parent || quoted ? null : extra.at;
+  if (later && pollEds[isModal ? 'modal' : 'inline'].active) { toast('Polls can’t be scheduled', 'err'); btn.disabled = false; return; }
+  if (later && later < Date.now() + 30000) { toast('Pick a time in the future', 'err'); btn.disabled = false; return; }
   const photos = await uploadMedia(media);
   if (!photos) { btn.disabled = false; return; }
 
@@ -2689,6 +2702,7 @@ async function doPost(body, media, isModal=false) {
     ...photos
   };
   if (qId) insertPayload.quote_of_id = qId;
+  if (extra.blur) insertPayload.blurred = true;
 
   const pe = pollEds[isModal ? 'modal' : 'inline'], pd = pe.active ? pe.get() : null;
   if (pd) {
@@ -2696,7 +2710,11 @@ async function doPost(body, media, isModal=false) {
     if (bad) { alert(bad); btn.disabled = false; return; }
   }
   if (await banGuard()) return;
-  let res = await sb.from('posts').insert(insertPayload).select().maybeSingle();
+  let res;
+  if (later) {
+    const { user_id, parent_id, ...row } = insertPayload;
+    res = await sb.from('scheduled_posts').insert({ ...row, image_url: row.image_url || '', publish_at: later.toISOString() });
+  } else res = await sb.from('posts').insert(insertPayload).select().maybeSingle();
   if (!res.error && pd && res.data) {
     const pr = await sb.rpc('create_poll', { p_post: res.data.id, p_options: pd.options, p_minutes: pd.mins });
     if (pr.error) { await sb.from('posts').delete().eq('id', res.data.id); res = { error: { message: /function|schema cache/i.test(pr.error.message) ? 'Run update10.sql in the Supabase SQL editor first.' : pr.error.message } }; }
@@ -2713,8 +2731,9 @@ async function doPost(body, media, isModal=false) {
       saveDraft();
       clearAttachments(false);
     }
+    resetExtras(isModal);
     drawCount(isModal ? 'modalTxt' : 'txt');
-    toast(parent ? 'Your reply was sent' : 'Your post was sent');
+    toast(later ? 'Scheduled for ' + whenText(later) : parent ? 'Your reply was sent' : 'Your post was sent');
     pe.reset();
     load();
   }
@@ -3097,7 +3116,7 @@ function renderNotifs(feed, tabs, topbar) {
     if (n.t) tx.appendChild(el('span', 'nt-time', ' · ' + ago(n.t)));
     b.appendChild(tx);
     const post = n.p && posts.find(x => x.id === n.p.id);
-    if (post && (post.body || post.image_url)) b.appendChild(el('div', 'nt-snip', post.body || 'Photo'));
+    if (post && (post.body || post.image_url)) b.appendChild(el('div', 'nt-snip', post.blurred ? 'Blurred post' : post.body || 'Photo'));
     r.append(ic, b);
     r.onclick = () => { if (n.k === 'password_request') location.href = 'admin/?p=' + (g.users.length > 1 ? 'overview' : 'members/' + u.id); else if (n.k === 'password_changed') openPasswordModal(); else if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) Route.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
     feed.appendChild(r);
@@ -3824,3 +3843,99 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && me
     a.currentTime = now - move.start;   // a second render mid-slide carries on instead of restarting
   }).observe(tabs, { childList: true });
 })();
+
+/* ===== Blurred posts ===== */
+const revealed = new Set();   // posts this person has already uncovered
+function spoilerBox(parent, id) {
+  const box = el('div', 'spoil'), inner = el('div', 'spoil-in'), show = el('button', 'spoil-show');
+  show.type = 'button'; show.append(el('b', null, 'Blurred'), el('span', null, 'Tap to show'));
+  inner.inert = true;
+  show.onclick = e => { e.stopPropagation(); revealed.add(id); inner.inert = false; box.classList.add('open'); show.remove(); };
+  box.onclick = e => { if (!box.classList.contains('open')) e.stopPropagation(); };
+  box.append(inner, show); parent.appendChild(box);
+  return inner;
+}
+
+/* ===== Pinned chats ===== */
+function pinButton(cid) {
+  const b = el('button', 'dm-round dm-pinb' + (dm.pins.has(cid) ? ' on' : '')); b.type = 'button'; b.innerHTML = X_ICO.pin; b.dataset.cid = cid;
+  b.title = dm.pins.has(cid) ? 'Unpin chat' : 'Pin chat'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(dm.pins.has(cid)));
+  b.onclick = () => togglePin(cid);
+  return b;
+}
+async function togglePin(cid) {
+  const on = !dm.pins.has(cid);
+  const r = on ? await sb.from('dm_pins').insert({ conversation_id: cid }) : await sb.from('dm_pins').delete().eq('conversation_id', cid);
+  if (r.error) return dmErr(r.error);
+  on ? dm.pins.add(cid) : dm.pins.delete(cid);
+  document.querySelectorAll('.dm-pinb').forEach(b => { if (b.dataset.cid === cid) b.replaceWith(pinButton(cid)); });
+  if (dm.drawList) dm.drawList();
+  toast(on ? 'Chat pinned' : 'Chat unpinned');
+}
+
+/* ===== Composer extras: blur and schedule ===== */
+const composeExtras = { inline: { blur: false, at: null }, modal: { blur: false, at: null } };
+const EYE_OFF = XI('<path d="M3 3l18 18M10.6 5.6A9.6 9.6 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.600 3.300M6.400 7.300C3.900 9.100 2.500 12 2.500 12s3.500 6.500 9.500 6.500c1.500 0 2.900-.4 4-1M9.900 9.900a3 3 0 0 0 4.200 4.200"/>', 'ico');
+const CLOCK = XI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5.200l3.300 2"/>', 'ico');
+const whenText = d => d.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const extraUi = {};
+function drawExtras(modal) {
+  const k = modal ? 'modal' : 'inline', x = composeExtras[k], ui = extraUi[k]; if (!ui) return;
+  ui.blur.classList.toggle('on', x.blur); ui.blur.setAttribute('aria-pressed', String(x.blur));
+  const replying = modal && !!(replyTo || quoteTarget);
+  ui.clock.classList.toggle('hide', replying);
+  const at = replying ? null : x.at;
+  ui.clock.classList.toggle('on', !!at);
+  ui.chip.classList.toggle('hide', !at);
+  if (at) ui.text.textContent = 'Goes out ' + whenText(at);
+  $(modal ? 'modalSend' : 'send').textContent = at ? 'Schedule' : modal && replyTo ? 'Reply' : 'Post';
+}
+function resetExtras(modal) {
+  const x = composeExtras[modal ? 'modal' : 'inline']; x.blur = false; x.at = null;
+  drawExtras(modal);
+}
+[['send', false], ['modalSend', true]].forEach(([id, modal]) => {
+  const x = composeExtras[modal ? 'modal' : 'inline'], bar = $(id).closest('.cx-bar'), tools = bar.querySelector('.cx-tools');
+  const tool = (label, ico, fn) => { const b = el('button', 'cx-tool'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = ico; b.onclick = fn; tools.appendChild(b); return b; };
+  const blur = tool('Blur this post', EYE_OFF, () => { x.blur = !x.blur; drawExtras(modal); toast(x.blur ? 'This post will be blurred until tapped' : 'Blur off'); });
+  const clock = tool('Schedule', CLOCK, () => openSchedule(modal));
+  const chip = el('div', 'cx-when hide'), text = el('button', 'cx-when-t'), off = el('button', 'cx-when-x', '✕');
+  text.type = off.type = 'button'; off.setAttribute('aria-label', 'Post now instead');
+  text.onclick = () => openSchedule(modal); off.onclick = () => { x.at = null; drawExtras(modal); };
+  chip.append(text, off); bar.before(chip);
+  extraUi[modal ? 'modal' : 'inline'] = { blur, clock, chip, text };
+});
+
+// pick a time, and see what is still waiting to go out
+async function openSchedule(modal) {
+  const x = composeExtras[modal ? 'modal' : 'inline'], d = makeDlg('schedD'), box = el('div', 'sc-box');
+  d.setAttribute('aria-label', 'Schedule');
+  const head = el('header', 'sc-head'), close = el('button', 'icon-close', '✕'); close.type = 'button'; close.onclick = () => d.close();
+  head.append(el('h2', null, 'Schedule'), close);
+  const pad = n => String(n).padStart(2, '0');
+  const local = t => t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + 'T' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+  const inp = el('input', 'sc-in'); inp.type = 'datetime-local'; inp.setAttribute('aria-label', 'Date and time');
+  inp.min = local(new Date()); inp.value = local(x.at || new Date(Date.now() + 3600000));
+  const set = el('button', 'btn-post', 'Set time'); set.type = 'button';
+  set.onclick = () => {
+    const at = new Date(inp.value);
+    if (!inp.value || at < Date.now() + 30000) return toast('Pick a time in the future', 'err');
+    x.at = at; d.close(); drawExtras(modal);
+  };
+  const list = el('div', 'sc-list');
+  box.append(head, inp, set, el('h3', null, 'Waiting to go out'), list); d.appendChild(box); d.showModal();
+  const { data, error } = await sb.from('scheduled_posts').select('*').order('publish_at');
+  if (error) return list.appendChild(el('p', 'sc-none', error.message));
+  if (!data.length) list.appendChild(el('p', 'sc-none', 'Nothing scheduled.'));
+  data.forEach(row => {
+    const item = el('div', 'sc-row'), what = el('div'), del = el('button', 'sc-del', 'Delete'); del.type = 'button';
+    what.append(el('small', row.error ? 'bad' : null, row.error ? 'Not sent: ' + row.error : whenText(new Date(row.publish_at))), el('p', null, row.body || 'Photo'));
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Tap again'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; }, 3000); return; }
+      const r = await sb.from('scheduled_posts').delete().eq('id', row.id);
+      if (r.error) return toast(r.error.message, 'err');
+      item.remove(); if (!list.children.length) list.appendChild(el('p', 'sc-none', 'Nothing scheduled.'));
+    };
+    item.append(what, del); list.appendChild(item);
+  });
+}
