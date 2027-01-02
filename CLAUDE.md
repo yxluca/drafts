@@ -2,7 +2,9 @@
 
 When luca asks for a feature or fix: build it, test it, run any database updates, commit, open a PR and merge it without asking.
 
-Ask first before deleting data, punishing users or publishing blog posts.
+Ask first before deleting data or punishing users.
+
+Claude is in charge of the blog: write, publish and update posts without asking first, the way luca likes them (serious but human). Deleting a post still needs a yes. Never put private things in a post, such as DM contents or anything about luca and tech's own projects.
 
 Posts from the @drafts account are all lowercase, with no periods at the end of sentences.
 
