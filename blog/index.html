@@ -118,7 +118,7 @@ a:hover .cover>svg,a:hover .cover>img{transform:scale(1.05)}
 .prose blockquote{border-left:3px solid var(--accent);padding-left:20px;font-size:23px;font-style:italic;color:var(--text)}
 .prose hr{border:0;text-align:center;margin:40px 0}
 .prose hr::after{content:"• • •";color:var(--muted);letter-spacing:.4em}
-.prose img{display:block;max-width:100%;border-radius:12px;margin-inline:auto}
+.prose img:not(.emoji){display:block;max-width:100%;border-radius:12px;margin-inline:auto}
 .prose code{font:16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--hover);padding:1px 6px;border-radius:6px}
 .prose pre{background:var(--input);border:1px solid var(--border);border-radius:12px;padding:16px 18px;overflow-x:auto;line-height:1.5}
 .prose pre code{background:none;padding:0}
@@ -237,6 +237,7 @@ dialog[open]{animation:up .35s cubic-bezier(.22,1,.36,1)}
 @media(max-width:900px){.reading{display:block}.toc{display:none}}
 @media(max-width:700px){.cards,.road{grid-template-columns:1fr}.post>.cover{aspect-ratio:2/1}.deck{font-size:19px}.prose h3{font-size:26px;margin-top:44px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+img.emoji{display:inline-block;width:1.1em;height:1.1em;margin:0 .05em;vertical-align:-.18em}
 </style>
 </head>
 <body>
@@ -268,6 +269,15 @@ dialog[open]{animation:up .35s cubic-bezier(.22,1,.36,1)}
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
+<script>
+// Emoji look the same here as in Drafts: swap them for Twemoji pictures as the page draws. Without Twemoji, native emoji stay
+if (window.twemoji) {
+  const draw = n => { if (n.nodeType === 1) twemoji.parse(n, { folder: 'svg', ext: '.svg' }); };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => draw(n.nodeType === 3 ? m.target : n)))).observe(document.body, { childList: true, subtree: true });
+  draw(document.body);
+}
+</script>
 <script>
 const SUPABASE_URL = "https://pajasltjgebggwwlsjkb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_W0dEG2qWME1eUQq3ecTGYA_HruwYkEn";
