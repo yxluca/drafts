@@ -2156,3 +2156,10 @@ html[data-theme="light"] .sc-in{color-scheme:light}
 @media (max-width:440px){.cx-bar{flex-wrap:wrap}.cx-bar .cx-right{margin-left:auto}}
 /* the emoji picker as a popover: placed by app.js next to its button */
 .dm-emoji.dm-emoji[popover]{position:fixed;inset:auto;margin:0;padding:0;width:min(340px,calc(100vw - 16px));color:var(--text)}
+/* emoji search */
+.dm-esearch{display:block;width:calc(100% - 16px);margin:8px 8px 2px;padding:8px 14px;border-radius:999px;border:1px solid var(--border-strong);background:var(--input-bg);color:var(--text);font:inherit;font-size:16px;outline:0}
+.dm-esearch:focus{border-color:var(--accent)}
+.dm-emoji.searching .dm-etab.on{background:none;box-shadow:none;filter:grayscale(.6);opacity:.8}
+.dm-enone{grid-column:1/-1;margin:0;padding:28px 0;text-align:center;color:var(--muted);font-size:14px}
+/* only admins can post */
+body.posting-locked #inlineComposer,body.posting-locked .quick-reply-bar{display:none!important}

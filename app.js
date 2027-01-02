@@ -1,3 +1,7 @@
+// emoji names for the picker's search, next to this file wherever the page lives
+const EMOJI_NAMES_URL = new URL('emoji-names.json', (document.currentScript && document.currentScript.src) || document.baseURI).href;
+let emojiNames = null, emojiNamesJob = null;
+const loadEmojiNames = () => emojiNamesJob || (emojiNamesJob = fetch(EMOJI_NAMES_URL).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { emojiNames = j; }).catch(() => { emojiNamesJob = null; }));
 const DRAFTS_LOGO = `
   <svg class="brand-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
     <path d="M12 20h9"/>
@@ -740,7 +744,20 @@ function dmEmojiInit(panel, btn, ta) {   // built-in emoji picker; keeps the tex
   const REC = 'drafts_dm_emoji', SKIN = 'drafts_dm_skin'; let recents = [], cat = 'Smileys', tone = 0;
   try { recents = JSON.parse(localStorage.getItem(REC) || '[]').slice(0, 24); } catch (e) {}
   try { tone = Math.max(0, Math.min(5, parseInt(localStorage.getItem(SKIN), 10) || 0)); } catch (e) {}
-  const tabs = el('div', 'dm-etabs'), grid = el('div', 'dm-egrid'), skin = el('div', 'dm-eskin'); panel.append(tabs, grid, skin);
+  const tabs = el('div', 'dm-etabs'), grid = el('div', 'dm-egrid'), skin = el('div', 'dm-eskin'), find = el('input', 'dm-esearch'); panel.append(find, tabs, grid, skin);
+  find.type = 'text'; find.placeholder = 'Search emoji'; find.setAttribute('aria-label', 'Search emoji'); find.autocomplete = 'off'; find.maxLength = 30;
+  // the picker can sit inside a form: typing here must not count as typing a message, and Enter picks the first match
+  find.oninput = e => { e.stopPropagation(); grid.scrollTop = 0; draw(); if (!emojiNames) loadEmojiNames().then(draw); };
+  find.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const first = grid.querySelector('.dm-eb'); if (find.value.trim() && first) first.click(); } };
+  // every word typed has to start a word of the emoji's name or keywords; matches in the name itself come first
+  const search = (q, groups) => {
+    const words = q.split(/\s+/), found = [];
+    groups.forEach(([, , codes]) => codes.forEach(c => {
+      const name = ' ' + (emojiNames[c.replace('*', '')] || '');
+      if (words.every(w => name.includes(' ' + w))) found.push([name.indexOf(' ' + words[0]), c]);
+    }));
+    return found.sort((a, b) => a[0] - b[0]).slice(0, 96).map(x => x[1]);
+  };
   const put = ch => {
     const s = ta.selectionStart, e = ta.selectionEnd;
     if (ta.value.length - (e - s) + ch.length > (ta.maxLength > 0 ? ta.maxLength : 2000)) return;
@@ -752,11 +769,16 @@ function dmEmojiInit(panel, btn, ta) {   // built-in emoji picker; keeps the tex
     const all = (recents.length ? [['🕘', 'Recent', recents, false]] : []).concat(DM_EMOJI.map(([i, n, s]) => { const codes = s.split(' '); return [i, n, codes, codes.some(c => c.endsWith('*'))]; }));
     if (!all.some(c => c[1] === cat)) cat = all[0][1];
     tabs.textContent = ''; grid.textContent = ''; skin.textContent = '';
-    all.forEach(([ic, n]) => { const t = el('button', 'dm-etab' + (n === cat ? ' on' : ''), ic); t.type = 'button'; t.title = n; t.setAttribute('aria-label', n); t.onmousedown = e => e.preventDefault(); t.onclick = () => { cat = n; grid.scrollTop = 0; draw(); }; tabs.appendChild(t); });
-    const cur = all.find(c => c[1] === cat), list = cur[0] === '🕘' ? cur[2] : cur[2].map(c => c.endsWith('*') ? dmTone(c.slice(0, -1), tone) : dmCp(c));
+    all.forEach(([ic, n]) => { const t = el('button', 'dm-etab' + (n === cat ? ' on' : ''), ic); t.type = 'button'; t.title = n; t.setAttribute('aria-label', n); t.onmousedown = e => e.preventDefault(); t.onclick = () => { cat = n; find.value = ''; grid.scrollTop = 0; draw(); }; tabs.appendChild(t); });
+    const cur = all.find(c => c[1] === cat), q = find.value.trim().toLowerCase();
+    const codes = q ? (emojiNames ? search(q, all.filter(c => c[0] !== '🕘')) : []) : cur[0] === '🕘' ? null : cur[2];
+    const list = codes ? codes.map(c => c.endsWith('*') ? dmTone(c.slice(0, -1), tone) : dmCp(c)) : cur[2];
+    panel.classList.toggle('searching', !!q);
     list.forEach(ch => { const b = el('button', 'dm-eb', ch); b.type = 'button'; b.onmousedown = e => e.preventDefault(); b.onclick = () => put(ch); grid.appendChild(b); });
-    skin.classList.toggle('hide', !cur[3]);
-    if (cur[3]) {
+    if (q && !list.length) grid.appendChild(el('p', 'dm-enone', emojiNames ? 'No emoji found' : 'Loading…'));
+    const toned = q ? !!codes && codes.some(c => c.endsWith('*')) : cur[3];
+    skin.classList.toggle('hide', !toned);
+    if (toned) {
       skin.appendChild(el('small', '', 'Skin tone'));
       DM_TONES.forEach((_, i) => { const b = el('button', 'dm-esk' + (i === tone ? ' on' : ''), dmTone('270B', i)); b.type = 'button'; b.title = DM_TONE_NAMES[i]; b.setAttribute('aria-label', DM_TONE_NAMES[i] + ' skin tone'); b.setAttribute('aria-pressed', i === tone ? 'true' : 'false'); b.onmousedown = e => e.preventDefault(); b.onclick = () => { tone = i; try { localStorage.setItem(SKIN, String(i)); } catch (err) {} draw(); }; skin.appendChild(b); });
     }
@@ -789,7 +811,7 @@ function dmEmojiInit(panel, btn, ta) {   // built-in emoji picker; keeps the tex
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
   }
   btn.onmousedown = e => e.preventDefault();
-  btn.onclick = () => { const open = panel.classList.contains('hide'); panel.classList.toggle('hide', !open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) draw(); ta.focus(); };
+  btn.onclick = () => { const open = panel.classList.contains('hide'); panel.classList.toggle('hide', !open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { find.value = ''; draw(); loadEmojiNames(); } ta.focus(); };
 }
 document.addEventListener('click', e => { const p = document.querySelector('.dm-emoji:not(.hide)'); if (!p) return; const path = e.composedPath ? e.composedPath() : []; if (!path.includes(p) && !path.some(n => n.classList && n.classList.contains('dm-emo'))) p.classList.add('hide'); });   /* composedPath: tab/tone buttons are rebuilt on click, so e.target is already detached here */
 function drawMsgs() {
@@ -2378,6 +2400,7 @@ function openDrawer() {
 
 let draftId = null, draftText = '';   // the saved draft that is open in the composer, if any
 function openCompose(opts = {}) {
+  if (postingBlocked()) return toast('Only admins can post right now', 'err');
   draftId = null; draftText = '';
   replyTo = opts.replyTarget || null;
   quoteTarget = opts.quote || null;
@@ -3242,7 +3265,7 @@ function openBlocked() {
 // ===== v7: maintenance mode + site tab =====
 let maint = { on: false, msg: '' }, maintLogin = false, maintBlocked = false;
 async function loadMaint() {
-  try { const { data } = await sb.from('site_state').select('*').eq('id', 1).maybeSingle(); if (data) maint = { on: !!data.maintenance, msg: data.maintenance_msg || '' }; } catch (e) {}
+  try { const { data } = await sb.from('site_state').select('*').eq('id', 1).maybeSingle(); if (data) maint = { on: !!data.maintenance, msg: data.maintenance_msg || '', locked: !!data.posting_locked }; } catch (e) {}
   applyMaint();
 }
 function applyMaint() {
@@ -3258,8 +3281,23 @@ function applyMaint() {
     const off = el('button', null, 'Turn off'); off.type = 'button'; off.onclick = async () => { if (confirm('Turn off maintenance mode and let everyone back in?')) await setMaintenance(false, maint.msg); };
     b.append(el('span', null, 'Maintenance mode is on. Everyone except admins sees a maintenance screen.'), off);
   } else if (b) b.className = 'ann-bar hide';
+  applyPostingLock(admin);
   const was = maintBlocked; maintBlocked = block;
   if (was && !block && me) { if (!booted) boot(me.id); else load(); }
+}
+// only admins can post: everyone else loses the composers, and the server refuses their posts either way
+const postingBlocked = () => !!(maint.locked && me && !me.is_admin);
+function applyPostingLock(admin) {
+  let b = $('lockBar');
+  document.body.classList.toggle('posting-locked', postingBlocked());
+  if (!maint.locked || !me) { if (b) b.className = 'ann-bar hide'; return; }
+  if (!b) { b = el('div', 'ann-bar'); b.id = 'lockBar'; $('topbar').insertAdjacentElement('beforebegin', b); }
+  b.className = 'ann-bar'; b.textContent = '';
+  b.appendChild(el('span', null, admin ? 'Only admins can post right now.' : 'Posting is paused. Only admins can post right now.'));
+  if (!admin) return;
+  const off = el('button', null, 'Let everyone post'); off.type = 'button';
+  off.onclick = async () => { const { error } = await sb.from('site_state').update({ posting_locked: false, updated_at: new Date().toISOString(), updated_by: me.id }).eq('id', 1); if (error) return toast(error.message, 'err'); toast('Everyone can post again'); await loadMaint(); };
+  b.appendChild(off);
 }
 async function setMaintenance(on, msg) {
   const { data, error } = await sb.from('site_state').update({ maintenance: on, maintenance_msg: msg || '', updated_at: new Date().toISOString(), updated_by: me.id }).eq('id', 1).select();

@@ -17,6 +17,8 @@ const AUD = {
   unhidden: 'restored visibility for',
   maintenance_on: 'turned maintenance mode on',
   maintenance_off: 'turned maintenance mode off',
+  posting_locked: 'limited posting to admins',
+  posting_unlocked: 'let everyone post again',
   'post.edit_body': 'edited the body of a post by'
 };
 const extraPosts = new Map();
@@ -62,7 +64,7 @@ async function loadAnnouncement() {
 }
 let maint = { on: false, msg: '' }, maintLogin = false, maintBlocked = false;
 async function loadMaint() {
-  try { const { data } = await sb.from('site_state').select('*').eq('id', 1).maybeSingle(); if (data) maint = { on: !!data.maintenance, msg: data.maintenance_msg || '' }; } catch (e) {}
+  try { const { data } = await sb.from('site_state').select('*').eq('id', 1).maybeSingle(); if (data) maint = { on: !!data.maintenance, msg: data.maintenance_msg || '', locked: !!data.posting_locked }; } catch (e) {}
   applyMaint();
 }
 async function setMaintenance(on, msg) {
@@ -1299,7 +1301,7 @@ function auditRow(r, rel) {
   return row;
 }
 const AUD_GROUPS = [['all', 'All', null], ['mod', 'Moderation', ['ban', 'under_review', 'warning', 'restore']],
-  ['acct', 'Accounts', ['profile_edit', 'reset_profile', 'verification', 'bug_tester_on', 'bug_tester_off', 'hidden', 'unhidden']], ['site', 'Site', ['maintenance_on', 'maintenance_off']]];
+  ['acct', 'Accounts', ['profile_edit', 'reset_profile', 'verification', 'bug_tester_on', 'bug_tester_off', 'hidden', 'unhidden']], ['site', 'Site', ['maintenance_on', 'maintenance_off', 'posting_locked', 'posting_unlocked']]];
 async function adActivity(pane) {
   adm.tid = null; adm.af = adm.af || 'all'; pane.textContent = ''; pane.appendChild(adSkel(4));
   const PAGE = 50, chips = el('div', 'ad-chips'), list = el('div', 'adx-list'), foot = el('div', 'adx-foot'); 
@@ -1331,6 +1333,16 @@ async function adSite(pane) {
   });
   if (maint.on) mb.appendChild(adBtn('Save message', '', () => set(true)));
   const m = adSec('Maintenance', sw, adField('Message shown to users', msg), mb);
+  const lock = async on => {
+    const { error } = await sb.from('site_state').update({ posting_locked: on, updated_at: new Date().toISOString(), updated_by: me.id }).eq('id', 1);
+    if (error) return toast(error.message, 'err');
+    toast(on ? 'Only admins can post now' : 'Everyone can post again'); adSite(pane);
+  };
+  const ls = adSwitch('Only admins can post', 'Everyone else can still read, like and message, but can’t post, reply or repost. Their scheduled posts wait until you turn this off.', maint.locked, v => {
+    ls.querySelector('input').checked = maint.locked;
+    if (v) adConfirm('Limit posting to admins?', 'Nobody else will be able to post, reply or repost until you turn it off.', 'Turn on', true, () => lock(true)); else lock(false);
+  });
+  const p = adSec('Posting', ls);
   const ta = el('textarea', 'ad-in'); ta.maxLength = 300; ta.placeholder = 'e.g. Short downtime tonight at 22:00 for updates.';
   const kind = el('select', 'ad-in'); [['info', 'Info'], ['important', 'Important']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; kind.appendChild(o); });
   const pv = el('div', 'ann-bar adx-pv'), syncPv = () => { const v = ta.value.trim(); pv.className = 'ann-bar adx-pv' + (kind.value === 'important' ? ' important' : '') + (v ? '' : ' empty'); pv.textContent = v || 'Your message appears here'; };
@@ -1344,7 +1356,7 @@ async function adSite(pane) {
   const a = adSec('Announcement banner', el('p', 'ad-m', 'Shown at the top of everyone’s feed until they dismiss it.'));
   if (annCur) { const q = el('div', 'ad-quote', annCur.body); a.append(adField('Live now', q), adBtn('Take it down', 'danger', async () => { const { error } = await sb.from('announcements').update({ active: false }).eq('active', true); if (error) return toast(error.message, 'err'); toast('Banner removed'); await loadAnnouncement(); adSite(pane); })); }
   const g = el('div', 'ad-grid'); g.style.marginTop = '14px'; g.append(adField('New message', ta), adField('Style', kind)); a.append(g, adField('Preview', pv), go);
-  pane.textContent = ''; pane.append(m, a);
+  pane.textContent = ''; pane.append(m, p, a);
 }
 
 
