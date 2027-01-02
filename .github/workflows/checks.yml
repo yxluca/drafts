@@ -1,0 +1,29 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Code and version numbers
+        run: node checks/static.js
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Install browsers
+        run: |
+          cd checks
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit
+      - name: Open the site in Chrome and Safari's engine
+        run: node checks/smoke.js
