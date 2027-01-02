@@ -761,7 +761,33 @@ function dmEmojiInit(panel, btn, ta) {   // built-in emoji picker; keeps the tex
       DM_TONES.forEach((_, i) => { const b = el('button', 'dm-esk' + (i === tone ? ' on' : ''), dmTone('270B', i)); b.type = 'button'; b.title = DM_TONE_NAMES[i]; b.setAttribute('aria-label', DM_TONE_NAMES[i] + ' skin tone'); b.setAttribute('aria-pressed', i === tone ? 'true' : 'false'); b.onmousedown = e => e.preventDefault(); b.onclick = () => { tone = i; try { localStorage.setItem(SKIN, String(i)); } catch (err) {} draw(); }; skin.appendChild(b); });
     }
     renderEmoji(panel, true);
+    place();
   };
+  // the picker floats in the top layer, so no box can clip it, and opens on whichever side of the button has room
+  const place = () => {
+    if (!panel.matches(':popover-open')) return;
+    grid.style.maxHeight = '';
+    const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, bottom = top + (vv ? vv.height : innerHeight), r = btn.getBoundingClientRect();
+    const below = bottom - r.bottom - 14, above = r.top - top - 14, up = panel.offsetHeight > below && above > below, room = up ? above : below;
+    if (panel.offsetHeight > room) grid.style.maxHeight = Math.max(96, grid.offsetHeight - (panel.offsetHeight - room)) + 'px';
+    const h = panel.offsetHeight;
+    panel.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - panel.offsetWidth - 8)) + 'px';
+    panel.style.top = Math.max(top + 8, Math.min(up ? r.top - h - 6 : r.bottom + 6, bottom - h - 8)) + 'px';
+    panel.style.transformOrigin = up ? 'bottom left' : 'top left';
+  };
+  const follow = e => { if (!panel.contains(e.target)) place(); };
+  if (panel.showPopover) {
+    panel.popover = 'manual';
+    new MutationObserver(() => {
+      const want = !panel.classList.contains('hide'), is = panel.matches(':popover-open');
+      if (want === is || !panel.isConnected) return;
+      const on = want ? 'addEventListener' : 'removeEventListener';
+      if (want) panel.showPopover(); else panel.hidePopover();
+      window[on]('scroll', follow, true); window[on]('resize', follow);
+      if (window.visualViewport) window.visualViewport[on]('resize', follow);
+      place();
+    }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  }
   btn.onmousedown = e => e.preventDefault();
   btn.onclick = () => { const open = panel.classList.contains('hide'); panel.classList.toggle('hide', !open); btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) draw(); ta.focus(); };
 }
@@ -1851,7 +1877,6 @@ function renderPostDetail(feed) {
   qTools.appendChild(qEmoWrap);
   dmEmojiInit(qPanel, qEmo, qInput);
   quickBar.append(qAv, qInput, qTools, qBtn, qPrev, qPanel);
-  qEmo.addEventListener('click', () => setTimeout(() => qPanel.scrollIntoView({ block: 'nearest' }), 200));   // on phones it opens under the box
   feed.appendChild(quickBar);
 
   const directReplies = posts
