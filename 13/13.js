@@ -6,23 +6,35 @@
   const wide = matchMedia('(min-width: 900px)').matches;
   if (wide) document.documentElement.classList.add('d13-wide');
 
-  /* ---------- the logo: a filled pen, no black tile ---------- */
-  const PEN = '<svg class="pen13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.600 4.500 14.900 15.400 4a2.500 2.500 0 0 1 3.500 0l1.100 1.100a2.500 2.500 0 0 1 0 3.500L9.100 19.500z"/><path d="M12.600 18.800H21V21.400H12.600z"/></svg>';
+  /* ---------- the logo: a filled pen, no black tile, in the accent colour ---------- */
+  const PATHS = '<path d="M3 20.600 4.500 14.900 15.400 4a2.500 2.500 0 0 1 3.500 0l1.100 1.100a2.500 2.500 0 0 1 0 3.500L9.100 19.500z"/><path d="M12.600 18.800H21V21.400H12.600z"/>';
+  const PEN = '<svg class="pen13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + PATHS + '</svg>';
+  const svgUrl = body => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" ' + body + '</svg>');
   document.querySelectorAll('[data-brand-slot]').forEach(s => { s.innerHTML = PEN; });
-  const icon = document.querySelector('link[rel="icon"]'); if (icon) icon.href = '13/logo.svg';
+  function tabIcon() {
+    const link = document.querySelector('link[rel="icon"]'); if (!link) return;
+    link.type = 'image/svg+xml';
+    link.href = svgUrl('viewBox="0 0 24 24" fill="' + (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0084b4') + '">' + PATHS);
+  }
 
-  /* ---------- 2013 was a light website, whatever theme Drafts is set to ---------- */
+  /* ---------- 2013 was a light website that did not move, whatever Drafts is set to ---------- */
   const themed = applyThemeState;
-  applyThemeState = function () { themed(); const h = document.documentElement; h.setAttribute('data-theme', 'light'); h.removeAttribute('data-glow'); };
+  applyThemeState = function () { themed(); const h = document.documentElement; h.setAttribute('data-theme', 'light'); h.removeAttribute('data-glow'); h.setAttribute('data-nomotion', ''); tabIcon(); };
   applyThemeState();
+  const animate0 = Element.prototype.animate;
+  Element.prototype.animate = function (frames, o) { return animate0.call(this, frames, Object.assign({}, typeof o === 'number' ? {} : o, { duration: 0 })); };
+  const scroll0 = window.scrollTo.bind(window);
+  window.scrollTo = function (a, b) { if (typeof a === 'object') scroll0(Object.assign({}, a, { behavior: 'instant' })); else scroll0(a, b); };
 
-  /* ---------- the egg ---------- */
-  const EGGS = ['#5ab9e8', '#9ad7ce', '#f5a43b', '#e7637b', '#8c7ad0', '#7cb65b'];
-  const egg = c => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#fff" d="M24 9c7 0 13 11.500 13 20 0 7-5.500 11.500-13 11.500S11 36 11 29C11 20.500 17 9 24 9z"/></svg>') + '") center / cover, ' + c;
+  /* ---------- nobody's picture yet: a white pen on a colour ---------- */
+  const COLOURS = ['#5ab9e8', '#4fb3a6', '#f5a43b', '#e7637b', '#8c7ad0', '#7cb65b'];
+  const blank = c => 'url("' + svgUrl('viewBox="-7 -7 38 38" fill="#fff">' + PATHS) + '") center / cover, ' + c;
   const face = avatar;
   avatar = function (p, node, big) {
-    const a = face(p, node, big);
-    if (!p || !p.avatar_url) { let n = 0; for (const ch of String((p && p.handle) || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0; a.style.background = egg(EGGS[n % EGGS.length]); }
+    const a = face(p, node, big), handle = String((p && p.handle) || '');
+    // the Drafts account wears the 2013 logo here, in your accent colour
+    if (handle.toLowerCase() === 'drafts') a.style.background = blank('var(--b-bot)');
+    else if (!p || !p.avatar_url) { let n = 0; for (const ch of handle) n = (n * 31 + ch.charCodeAt(0)) >>> 0; a.style.background = blank(COLOURS[n % COLOURS.length]); }
     return a;
   };
 
@@ -60,6 +72,11 @@
     bar.querySelector('.a-bm').remove(); bar.querySelector('.a-share').remove();
     const more = make('button', 'act a-more', '<span class="act-i">' + X_ICO.more + '</span><span class="act-l">More</span>'); more.type = 'button'; more.title = 'More';
     more.onclick = e => { e.stopPropagation(); moreFor = shown; openPostMenu(more, shown, shown, author, focused); };
+    if (shown.user_id === me.id) {
+      const del = make('button', 'act a-del', '<span class="act-i">' + fill('M9 3h6l1 2h4v2.500H4V5h4zM6 9h12l-1 12H7z') + '</span><span class="act-l">Delete</span>'); del.type = 'button'; del.title = 'Delete';
+      del.onclick = async e => { e.stopPropagation(); if (await deletePost(shown.id) && view.t === 'post' && view.postId === shown.id) goBack(); };
+      bar.appendChild(del);
+    }
     bar.appendChild(more);
     if (!focused) {
       const n = posts.filter(x => x.parent_id === shown.id).length;
@@ -153,7 +170,7 @@
   /* ---------- signed out ---------- */
   const auth = $id('authView'), form = auth.querySelector('.signin-main');
   const bar = make('div', 'a13-bar', '<div class="w13">' + PEN + '<a href="./">Regular Drafts</a></div>');
-  const tweet = (c, who, t) => '<li><i style=\'background:' + egg(EGGS[c]) + '\'></i><p><b>' + who + '</b>' + t + '</p></li>';
+  const tweet = (c, who, t) => '<li><i style=\'background:' + blank(COLOURS[c]) + '\'></i><p><b>' + who + '</b>' + t + '</p></li>';
   const feed = tweet(0, 'sam', 'movie night on friday?') + tweet(2, 'alex', 'that trip was unreal') + tweet(3, 'mia', 'posting before i overthink it') + tweet(0, 'sam', 'who has the photos');
   const welcome = make('div', 'a13-welcome',
     '<div class="a13-text"><h1>Welcome to Drafts.</h1><p>Say it before you overthink it, and see what your friends are up to.</p></div>' +
@@ -190,7 +207,10 @@
   });
   // everything 2013 did not have a tab for lives under the cog
   const menu = make('div', 't13-menu hide');
-  ['navBookmarks', 'navBlog', 'navPlus', 'intBtn', 'navMore'].forEach(id => menu.appendChild($id(id)));
+  ['navBookmarks', 'navBlog', 'navPlus', 'intBtn'].forEach(id => menu.appendChild($id(id)));
+  [['Settings', X_ICO.gear, () => openSettings()], ['Muted and blocked', X_ICO.block, () => openBlocked()], ['Install app', X_ICO.install, () => openInstall()], ['Log out', X_ICO.out, () => logoutUser()]].forEach(([label, ico, fn]) => {
+    const b = make('button', '', ico); b.type = 'button'; b.appendChild(text('span', '', label)); b.onclick = fn; menu.appendChild(b);
+  });
   const cog = make('button', 't13-cog', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2h4l.5 2.800 1.700.7 2.300-1.600 2.800 2.800-1.600 2.300.7 1.700 2.800.5v4l-2.800.5-.7 1.700 1.600 2.300-2.800 2.800-2.300-1.600-1.700.7L14 22h-4l-.5-2.800-1.700-.7-2.300 1.600-2.800-2.800 1.600-2.300-.7-1.700L.8 14v-4l2.800-.5.700-1.700-1.600-2.300 2.800-2.800 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>');
   cog.type = 'button'; cog.title = 'More'; cog.setAttribute('aria-label', 'More');
   cog.onclick = e => { e.stopPropagation(); menu.classList.toggle('hide'); };

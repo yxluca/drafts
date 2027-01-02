@@ -27,7 +27,7 @@ html.d13 :is(.cf-ok.danger,.btn-danger) { background:linear-gradient(#e0574f,#bd
 html.d13 :is(.btn-post,.signin-go,.tk-btn):active { box-shadow:inset 0 2px 4px rgba(0,0,0,.25); }
 html.d13 :is(.btn-post,.signin-go):disabled { opacity:.6; }
 html.d13 .pen13 { display:block; }
-html.d13 .btn-follow .pen13 { display:inline-block; width:13px; height:13px; margin-right:5px; vertical-align:-2px; color:#55acee; }
+html.d13 .btn-follow .pen13 { display:inline-block; width:13px; height:13px; margin-right:5px; vertical-align:-2px; color:var(--accent); }
 
 /* ---------- signed out ---------- */
 html.d13 #authView { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; background:#6fb7e3; overflow-x:hidden; }
@@ -35,7 +35,7 @@ html.d13 #authView.hide { display:none; }
 html.d13 .signin-side, html.d13 .paper-top { display:none; }
 html.d13 .a13-bar { background:#292929; box-shadow:0 1px 3px rgba(0,0,0,.4); height:40px; }
 html.d13 .a13-bar .w13 { display:flex; align-items:center; justify-content:space-between; height:40px; }
-html.d13 .a13-bar .pen13 { width:26px; height:26px; color:#55acee; }
+html.d13 .a13-bar .pen13 { width:26px; height:26px; color:color-mix(in srgb,var(--accent) 70%,#fff); }
 html.d13 .a13-bar a { color:#bbb; font-size:12px; font-weight:700; }
 html.d13 .a13-main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:12px; margin-top:auto; margin-bottom:auto; padding:48px 0; align-items:start; }
 html.d13 .a13-welcome { position:relative; background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:4px; min-height:328px; }
@@ -235,7 +235,7 @@ html.d13-wide .t13 .nav button:hover, html.d13-wide .t13 .nav button.active { co
 html.d13-wide .t13 .nav button.active { box-shadow:inset 0 -3px var(--accent); }
 html.d13-wide .t13 .nav button > span:not(.ps) { display:inline; }
 html.d13-wide .t13 .nav .nav-count, html.d13-wide .t13-tools .nav-count { position:static; font-size:10px; height:15px; min-width:15px; }
-html.d13-wide .t13-logo { position:absolute; left:50%; margin-left:-13px; width:26px; height:26px; color:#55acee; padding:0; }
+html.d13-wide .t13-logo { position:absolute; left:50%; margin-left:-13px; width:26px; height:26px; color:color-mix(in srgb,var(--accent) 70%,#fff); padding:0; }
 html.d13-wide .t13-logo .pen13 { width:26px; height:26px; }
 html.d13-wide .t13-tools { margin-left:auto; display:flex; align-items:center; gap:8px; position:relative; }
 html.d13-wide .t13-tools #searchBox { width:170px; height:26px; min-height:0; position:relative; border-radius:13px; background:#fff; border:0; padding:0 8px; margin:0; }
@@ -325,3 +325,26 @@ html.d13 .dm-form :is(div,textarea,label) { border-radius:4px; }
 html.d13 .hero13 :is(.profile-bio *, .profile-meta *) { color:#fff; }
 html.d13 .hero13 .profile-bio :is(a,span) { text-decoration:underline; }
 html.d13 .avatar { box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
+
+/* ---------- nothing moves ---------- */
+html.d13 *, html.d13 *::before, html.d13 *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+html.d13 :is(.spinner,.sk) { animation:spin .8s linear infinite !important; }
+html.d13 .sk { animation:none !important; }
+
+/* ---------- spacing ---------- */
+html.d13 .post:not(.detail-focus) { padding:9px 12px; }
+html.d13 .post:not(.detail-focus) :is(.post-row,.post-body) { padding-bottom:0; margin-bottom:0; }
+html.d13 .post.line-below:not(.detail-focus) .post-av-col { position:relative; }
+html.d13 .post.line-below:not(.detail-focus) .post-av-col::after { top:51px; bottom:-9px; left:23px; }
+html.d13 .post.line-above:not(.detail-focus)::before { top:0; height:6px; left:35px; }
+html.d13 .main .topbar { padding-inline:12px; }
+html.d13-wide .l13 .pp { padding:8px 12px; gap:10px; }
+html.d13-wide .l13 :is(.trend-item,.widget-more) { padding-inline:12px; }
+html.d13-wide .l13 .widget { padding-bottom:4px; }
+
+/* ---------- the "are you sure" box ---------- */
+html.d13 .cf-box { box-shadow:none; }
+html.d13 #confirmD .cf-ok.danger { background:linear-gradient(#e0574f,#bd2c24) !important; border-color:#a4231c; }
+html.d13-wide #navMore { display:none !important; }
+html.d13-wide .t13-menu #navPlus { padding-left:38px; }
+html.d13 :is(#confirmD,#confirmD .cf-box) { border-radius:6px; }
