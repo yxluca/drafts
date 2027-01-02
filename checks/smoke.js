@@ -134,6 +134,12 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
       must(await p.isVisible('#navHome > span:not(.ps)') && await p.evaluate(() => +getComputedStyle(document.querySelector('#navHome > span:not(.ps)')).opacity === 1), 'an open chat hides the menu names');
       must(await left() === before, 'the top bar moves when Messages opens');
     }));
+    await check(`${setup}: the 2013 blog`, visit(false, '13/', async p => {
+      await p.click('.a13-get a'); await p.waitForTimeout(2500);
+      must(p.url().endsWith('/13/blog/'), 'the blog link leaves 2013: ' + p.url());
+      must(await p.isVisible('.brand svg') && await p.isVisible('#top + #nav'), 'the 2013 blog is not laid out');
+      must((await p.innerText('footer')).includes('2013 Drafts'), 'the copyright is not 2013');
+    }));
     for (const page of ['admin/', 'tickets/', 'blog/']) await check(`${setup}: ${page}`, visit(true, page, async p => {
       must((await p.innerText('body')).trim().length > 20, 'the page is blank');
     }));

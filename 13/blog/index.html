@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Drafts Blog</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{background:#c0deed}</style>
+</head>
+<body>
+<script>
+// The 2013 blog is the normal blog wearing 2013: same posts, same code, its own stylesheet and layout.
+(function () {
+  var root = new URL('../../', location.href).href;
+  var get = function (path) { return fetch(root + path, { cache: 'no-cache' }).then(function (r) { return r.text(); }); };
+  Promise.all([get('blog/index.html'), get('index.html')]).then(function (pages) {
+    var v = (/app\.js\?v=(\d+)/.exec(pages[1]) || [0, 0])[1];
+    var page = pages[0]
+      .replace('<html lang="en" ', '<html lang="en" class="d13" ')
+      // the first <base> wins: files come from the blog's folder, while addresses stay under 13/blog/
+      .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="' + root + 'blog/">')
+      .replace('</head>', '<link rel="stylesheet" href="../13/blog.css?v=' + v + '">\n</head>')
+      .replace(/<\/body>(?![\s\S]*<\/body>)/, '<script src="../13/blog.js?v=' + v + '"><\/script>\n</body>');
+    document.open(); document.write(page); document.close();
+  }).catch(function () { document.body.textContent = 'The blog could not load. Check your connection and reload.'; });
+})();
+</script>
+<noscript>The blog needs JavaScript.</noscript>
+</body>
+</html>

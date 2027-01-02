@@ -9,7 +9,7 @@
 (function () {
   var p = location.pathname, dir = /\.github\.io$/.test(location.hostname) ? '/' + p.split('/')[1] + '/' : '/';
   var rest = p.slice(dir.length);
-  var site = /^(blog|admin|tickets|13)(\/|$)/.exec(rest);
+  var site = /^(13\/blog|blog|admin|tickets|13)(\/|$)/.exec(rest);
   if (site) { dir += site[1] + '/'; rest = rest.slice(site[0].length); }
   location.replace(dir + (rest ? '?p=' + encodeURIComponent(rest) : '') + location.hash);
 })();
