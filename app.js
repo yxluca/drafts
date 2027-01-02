@@ -3664,7 +3664,7 @@ const plusBtn = (text, cls, fn) => { const b = el('button', cls, text); b.type =
 // the plans, side by side
 const PLUS_PLANS = [
   { name: 'Basic', note: 'Every account starts here.', feats: [['text', 'Posts up to 500 characters'], ['edit', 'Edit posts for 15 minutes'], ['like', 'Replies, reposts, quotes and likes'], ['mail', 'Direct messages and group chats'], ['bm', 'Bookmarks, themes and accent colours']] },
-  { name: 'Plus', note: 'Free, once the owner approves.', feats: [['plusSeal', 'Blue checkmark, which you can switch off'], ['text', 'Longer posts: up to 1,000 characters'], ['edit', 'Edit posts for 1 hour']] }
+  { name: 'Plus', note: 'Free, once luca approves.', feats: [['plusSeal', 'Blue checkmark, which you can switch off'], ['text', 'Longer posts: up to 1,000 characters'], ['edit', 'Edit posts for 1 hour']] }
 ];
 async function openPlus() {
   if (!me) return;
@@ -3676,12 +3676,18 @@ async function openPlus() {
   const d = plusDlg('wide'), card = el('div', 'plus-card plus-plans');
   const head = el('header', 'pl-head'), seal = el('span', 'pl-logo'); seal.innerHTML = ICONS.badgeBlue;
   head.append(seal, el('h2', null, 'Drafts Plus'), plusBtn('✕', 'plus-x', () => d.close()));
+  // admins: the requests live in their own side panel, not under the plans
+  let inbox = null;
+  if (me.is_admin) {
+    inbox = plusBtn('Requests', 'pl-inbox', () => { d.close(); openPlusRequests(); });
+    sb.from('plus_requests').select('user_id', { count: 'exact', head: true }).eq('status', 'pending').then(({ count }) => { if (count) inbox.append(el('b', null, String(count))); });
+  }
   const grid = el('div', 'pl-grid');
   PLUS_PLANS.forEach(plan => {
     const isPlus = plan.name === 'Plus', box = el('section', 'pl-card' + (isPlus ? ' hot' : ''));
     const top = el('div', 'pl-top'); top.append(el('b', null, plan.name));
     if (isPlus) top.append(el('em', null, me.is_plus ? 'Your plan' : 'Recommended'));
-    const price = el('div', 'pl-price', '€0'); price.append(el('small', null, '/month'));
+    const price = el('div', 'pl-price', 'Free');
     const waiting = !!req && req.status === 'pending';
     const go = isPlus ? plusBtn(me.is_plus ? 'You have Plus' : waiting ? 'Request sent' : 'Get Plus', 'pl-btn', () => askPlus())
       : plusBtn(me.is_plus ? 'Included' : 'Your current plan', 'pl-btn', () => {});
@@ -3691,8 +3697,7 @@ async function openPlus() {
     box.append(top, price, el('p', 'pl-note', plan.note), go, el('h4', null, isPlus ? 'Everything in Basic, and:' : 'What you get'), list);
     grid.appendChild(box);
   });
-  card.append(head, grid, el('p', 'pl-fine', 'Drafts Plus costs nothing and never renews or charges you. The owner approves requests and can remove Plus.'));
-  if (me.is_admin) await plusAdmin(card);
+  card.append(head, ...(inbox ? [inbox] : []), grid, el('p', 'pl-fine', 'Drafts Plus costs nothing and never renews or charges you. luca approves each request and can remove Plus.'));
   d.textContent = '';
   d.append(card);
   if (!d.open) d.showModal();
@@ -3701,8 +3706,8 @@ function plusDlg(cls) { const d = makeDlg('plusD'); d.className = 'int-dlg' + (c
 
 function askPlus() {
   const d = plusDlg(), card = el('div', 'plus-card'), note = el('textarea', 'plus-note');
-  note.maxLength = 300; note.placeholder = 'Say something to the owner (optional)';
-  card.innerHTML = '<h2>Send your request</h2><p>The owner sees your name and this message.</p>';
+  note.maxLength = 300; note.placeholder = 'Say something to luca (optional)';
+  card.innerHTML = '<h2>Send your request</h2><p>luca sees your name and this message.</p>';
   const send = plusBtn('Send request', 'plus-go', async () => {
     send.disabled = true;
     const { error } = await sb.rpc('plus_request', { p_note: note.value });
@@ -3713,25 +3718,56 @@ function askPlus() {
   d.append(card);
 }
 
-async function plusAdmin(card) {
-  const { data: rows } = await sb.from('plus_requests').select('*').neq('status', 'declined').order('created_at');
+// the requests panel: slides in from the side, waiting people first
+let plusTab = 'pending';
+async function openPlusRequests() {
+  if (!me || !me.is_admin) return;
+  let d = $('plusSide');
+  if (!d) { d = makeDlg('plusSide'); d.className = 'int-dlg plus-side'; d.setAttribute('aria-label', 'Plus requests'); }
+  const { data: rows, error } = await sb.from('plus_requests').select('*').neq('status', 'declined').order('created_at');
+  if (error) return toast(error.message, 'err');
   const ids = (rows || []).map(r => r.user_id);
   const { data: people } = ids.length ? await sb.from('profiles').select('*').in('id', ids) : { data: [] };
-  card.append(el('h3', null, 'Requests and members'));
-  if (!ids.length) card.append(el('p', null, 'No requests yet.'));
-  (rows || []).forEach(r => {
-    const u = (people || []).find(p => p.id === r.user_id); if (!u) return;
-    const row = el('div', 'plus-row'), who = el('div'), decide = ok => async () => {
-      const { error } = await sb.rpc('plus_decide', { p_user: u.id, p_ok: ok });
-      if (error) return toast(error.message, 'err');
-      await plusRefresh(); openPlus();
-    };
-    who.append(el('b', null, '@' + u.handle), el('small', null, r.status === 'pending' ? r.note || 'No message' : 'Member'));
-    row.append(who);
-    if (r.status === 'pending') row.append(plusBtn('Approve', 'ok', decide(true)), plusBtn('Decline', '', decide(false)));
-    else row.append(plusBtn('Remove', '', decide(false)));
-    card.append(row);
+  const waiting = (rows || []).filter(r => r.status === 'pending'), members = (rows || []).filter(r => r.status !== 'pending');
+  const head = el('header', 'ps-head'), title = el('h2', null, 'Plus requests');
+  head.append(title, plusBtn('✕', 'plus-x', () => d.close()));
+  const tabs = el('div', 'ps-tabs'); tabs.setAttribute('role', 'tablist');
+  [['pending', 'Waiting', waiting.length], ['members', 'Members', members.length]].forEach(([k, l, n]) => {
+    const b = plusBtn(l, plusTab === k ? 'on' : '', () => { plusTab = k; openPlusRequests(); });
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(plusTab === k)); b.append(el('b', null, String(n))); tabs.appendChild(b);
   });
+  const list = el('div', 'ps-list'), shown = plusTab === 'pending' ? waiting : members;
+  shown.forEach(r => {
+    const u = (people || []).find(p => p.id === r.user_id); if (!u) return;
+    const card = el('article', 'ps-card'), top = el('div', 'ps-top'), who = el('div', 'ps-who');
+    who.append(el('b', null, u.display_name || u.handle), el('small', null, '@' + u.handle + (r.status === 'pending' ? ' · ' + ago(r.created_at) : '')));
+    top.append(avatar(u), who); card.appendChild(top);
+    const decide = (ok, done) => async e => {
+      card.querySelectorAll('button').forEach(b => b.disabled = true);
+      const { error } = await sb.rpc('plus_decide', { p_user: u.id, p_ok: ok });
+      if (error) { card.querySelectorAll('button').forEach(b => b.disabled = false); return toast(error.message, 'err'); }
+      card.classList.add(ok ? 'gone-ok' : 'gone-no');
+      toast(done); plusRefresh(); setTimeout(openPlusRequests, 260);
+    };
+    const acts = el('div', 'ps-acts');
+    if (r.status === 'pending') {
+      card.appendChild(el('p', 'ps-note' + (r.note ? '' : ' none'), r.note || 'No message'));
+      acts.append(plusBtn('Decline', '', decide(false, '@' + u.handle + ' was declined')), plusBtn('Approve', 'ok', decide(true, '@' + u.handle + ' has Plus')));
+    } else {
+      // a modal dialog covers the page's own confirm box, so this one asks in place
+      const rm = plusBtn('Remove Plus', 'rm', () => {
+        if (rm.dataset.sure) return decide(false, 'Plus removed from @' + u.handle)();
+        rm.dataset.sure = '1'; rm.textContent = 'Tap again to remove';
+        setTimeout(() => { delete rm.dataset.sure; rm.textContent = 'Remove Plus'; }, 3000);
+      });
+      acts.append(rm);
+    }
+    card.appendChild(acts); list.appendChild(card);
+  });
+  if (!list.children.length) list.appendChild(el('p', 'ps-empty', plusTab === 'pending' ? 'All caught up. Nobody is waiting.' : 'Nobody has Plus from a request yet.'));
+  d.textContent = '';
+  d.append(head, tabs, list);
+  if (!d.open) d.showModal();
 }
 
 // tells someone once when they've been given Plus (checked on load, then every 30 seconds)

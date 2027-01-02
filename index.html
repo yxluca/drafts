@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=72">
+<link rel="stylesheet" href="style.css?v=73">
 </head>
 <body>
 
@@ -162,9 +162,9 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
         <div class="sugg hide" id="sugg" role="listbox"></div>
       </div>
       <div class="widget plus-promo hide" id="plusPromo">
-        <h3>Subscribe to Plus</h3>
-        <p>Get the blue checkmark, longer posts and more time to edit.</p>
-        <button type="button" class="btn-post" onclick="openPlus()">Subscribe</button>
+        <h3>Drafts Plus</h3>
+        <p>Blue checkmark, longer posts and more time to edit. Free for friends; luca approves each one.</p>
+        <button type="button" class="btn-post" onclick="openPlus()">Get Plus</button>
       </div>
       <div class="widget hide" id="trendBox"></div>
       <div class="widget hide" id="whoBox"></div>
@@ -320,6 +320,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=72"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>
