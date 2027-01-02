@@ -123,6 +123,10 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
       must(p.url().includes('/13/'), 'it left Drafts13');
       await p.evaluate(() => openProfile('sam')); await p.waitForTimeout(900);
       must(await p.isVisible('.hero13') && await p.isVisible('.bar13'), 'the profile header is missing');
+      const left = () => p.evaluate(() => Math.round(document.querySelector('#navHome').getBoundingClientRect().x));
+      const before = await left(); await p.evaluate(() => { Route.hash = '#/messages/c1'; }); await p.waitForTimeout(900);
+      must(await p.isVisible('#navHome > span:not(.ps)') && await p.evaluate(() => +getComputedStyle(document.querySelector('#navHome > span:not(.ps)')).opacity === 1), 'an open chat hides the menu names');
+      must(await left() === before, 'the top bar moves when Messages opens');
     }));
     for (const page of ['admin/', 'tickets/', 'blog/']) await check(`${setup}: ${page}`, visit(true, page, async p => {
       must((await p.innerText('body')).trim().length > 20, 'the page is blank');
