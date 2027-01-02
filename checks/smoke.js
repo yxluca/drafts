@@ -69,6 +69,31 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
       await p.waitForTimeout(500);
       must(!await p.isVisible('#plusSide'), 'the panel stays open');
     }));
+    await check(`${setup}: a blurred post stays covered until tapped`, visit(true, '', async p => {
+      const blur = () => p.evaluate(() => getComputedStyle(document.querySelector('#feed .spoil-in')).filter);
+      must((await blur()).includes('blur'), 'the post is not blurred');
+      await p.click('#feed .spoil-show'); await p.waitForTimeout(700);
+      must(!(await blur()).includes('blur(14px)'), 'it does not uncover');
+    }));
+    await check(`${setup}: pinning a chat puts it first`, visit(true, '', async p => {
+      await p.evaluate(() => { Route.hash = '#/messages/c2'; });
+      await p.waitForSelector('.dm-ch .dm-pinb'); await p.click('.dm-ch .dm-pinb'); await p.waitForTimeout(500);
+      await p.evaluate(() => { Route.hash = '#/messages'; }); await p.waitForTimeout(800);
+      must((await p.locator('.dm-row').first().innerText()).includes('movie night'), 'the pinned chat is not first');
+    }));
+    await check(`${setup}: scheduling a post`, visit(true, '', async p => {
+      await p.fill('#txt', 'see you later');
+      await p.click('[title="Schedule"] >> visible=true'); await p.waitForSelector('.sc-in');
+      await p.click('.sc-box .btn-post'); await p.waitForTimeout(500);
+      must((await p.innerText('#send')) === 'Schedule', 'the button does not say Schedule');
+      await p.click('#send'); await p.waitForTimeout(800);
+      must((await p.inputValue('#txt')) === '', 'the box is not cleared');
+      must((await p.innerText('#send')) === 'Post', 'the button does not go back to Post');
+      await p.click('[title="Schedule"] >> visible=true'); await p.waitForTimeout(500);
+      must((await p.innerText('.sc-list')).includes('see you later'), 'it is not listed as waiting');
+      await p.click('.sc-del'); await p.click('.sc-del'); await p.waitForTimeout(500);
+      must((await p.innerText('.sc-list')).includes('Nothing scheduled'), 'deleting it does not work');
+    }));
     await check(`${setup}: every theme`, visit(true, '', async p => {
       for (const theme of ['blue', 'daylight', 'dark', 'light']) {
         const got = await p.evaluate(t => { setBaseTheme(t); const h = document.documentElement; return [h.getAttribute('data-theme'), h.hasAttribute('data-glow'), getComputedStyle(document.body).color]; }, theme);
