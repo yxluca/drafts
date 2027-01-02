@@ -11,6 +11,8 @@ const AUD = {
   profile_edit: 'edited the profile of',
   'profile.update': 'updated profile details for',
   reset_profile: 'reset the profile of',
+  password_reset: 'set a new password for',
+  password_request_dismissed: 'dismissed a password request from',
   hidden: 'hid the account of',
   unhidden: 'restored visibility for',
   maintenance_on: 'turned maintenance mode on',
@@ -262,7 +264,18 @@ async function adOverview(pane, quiet) {
     sb.from('audit_log').select('*').order('id', { ascending: false }).limit(6)]);
   await loadMaint();
   const users = Object.values(profilesById), rows = d => d.data || [];
+  const pw = await sb.from('password_requests').select('*').eq('status', 'open').order('created_at');
   pane.textContent = '';
+  if (pw.data && pw.data.length) {
+    const box = el('div', 'ad-panel'), h = el('div', 'ad-panel-h'), b = el('div', 'ad-panel-b');
+    h.append(el('h3', null, 'Forgotten passwords'), el('span', 'ad-count', String(pw.data.length))); box.append(h, b);
+    pw.data.forEach(r => {
+      const c = el('button', 'ad-card click'); c.type = 'button';
+      const row = el('div', 'ad-row'); row.append(el('span', 'ad-t', who(r.user_id)), el('span', 'ad-m', ago(r.created_at))); row.lastChild.style.marginLeft = 'auto';
+      c.append(row, el('div', 'ad-m', 'Open to set a new password')); c.onclick = () => { Route.hash = '#/members/' + r.user_id; }; b.appendChild(c);
+    });
+    pane.appendChild(box);
+  }
 
   // key figures
   const verified = users.filter(u => getVerifyType(u) !== 'none').length, banned = users.filter(isCurrentlyBanned).length,
@@ -463,7 +476,7 @@ async function adMembers(pane, selId) {
       ['bans_warnings', 'Bans & Warnings', ['ban', 'restore', 'warning', 'under_review']],
       ['account_status', 'Account Status', ['hidden', 'unhidden', 'unhid']],
       ['access_verification', 'Access & Verification', ['bug_tester_on', 'bug_tester_off', 'verification']],
-      ['profile_changes', 'Profile Changes', ['profile_edit', 'profile.update', 'reset_profile']],
+      ['profile_changes', 'Profile Changes', ['profile_edit', 'profile.update', 'reset_profile', 'password_reset', 'password_request_dismissed']],
       ['post_edits', 'Post Edits', ['post.edit_body']]
     ];
     const MOD_HISTORY_PAGE_SIZE = 25;
@@ -754,6 +767,29 @@ async function adMembers(pane, selId) {
       sec3.append(pReason, pDur, pUnban, pWithdraw);
     }
     panes.mod.appendChild(secD(sec3, 'Warnings, reviews and bans are shown to the member and recorded in the activity log.'));
+
+    // password: admins hand out a temporary one, never for themselves or another admin
+    const pwBox = el('div'), sec4 = adSec('Password', pwBox);
+    if (self) pwBox.appendChild(el('div', 'ad-m', 'Change your own password in Drafts, under Settings.'));
+    else if (u.is_admin) pwBox.appendChild(el('div', 'ad-m', 'Another admin’s password can’t be set here.'));
+    else {
+      const ask = el('div', 'ad-m'), inp = el('input', 'ad-in'); inp.maxLength = 72; inp.placeholder = 'New temporary password'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', 'New temporary password');
+      const gen = adBtn('Generate', 'ghost', () => { const abc = 'abcdefghjkmnpqrstuvwxyz23456789'; inp.value = [...crypto.getRandomValues(new Uint32Array(12))].map(n => abc[n % abc.length]).join(''); });
+      const set = adBtn('Set password', 'danger', () => {
+        const val = inp.value;
+        if (val.length < 6) { toast('Use at least 6 characters', 'err'); return; }
+        adConfirm('Set a new password for @' + u.handle + '?', 'Make sure it’s really them asking. Their old password stops working and they get signed out. Copy the new one first and send it to them yourself.', 'Set password', true,
+          async () => { const { error } = await sb.rpc('admin_set_password', { target: u.id, new_password: val }); if (error) throw error; inp.value = ''; ask.textContent = ''; toast('Password set'); });
+      });
+      const row = el('div', 'ad-row'); inp.style.flex = '1'; row.append(inp, gen, set); pwBox.append(ask, row);
+      sb.from('password_requests').select('*').eq('user_id', u.id).eq('status', 'open').maybeSingle().then(({ data }) => {
+        if (!data) return;
+        ask.textContent = 'Asked for a new password ' + ago(data.created_at) + '. Anyone can press “Forgot password?”, so check with them first. ';
+        ask.appendChild(adBtn('Dismiss request', 'ghost', async () => { const { error } = await sb.rpc('admin_dismiss_password_request', { request: data.id }); if (error) return toast(error.message, 'err'); ask.textContent = ''; toast('Request dismissed'); }));
+        tabBtns.mod?.appendChild(el('i', 'mb-dot'));
+      });
+    }
+    panes.mod.appendChild(secD(sec4, 'For someone who forgot theirs. Recorded in the activity log.'));
 
     function getUntil() {
       if (S.dur === 'perm') return null; if (S.dur === 'keep') return u.banned_until;

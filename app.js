@@ -946,6 +946,26 @@ function openChangeUsername() {
   setTimeout(() => { inp.focus(); inp.select(); }, 60);
 }
 
+function openPasswordModal() {
+  if (!me || $('pwModal')) return;
+  closeSettings();
+  const wrap = el('div'); wrap.id = 'pwModal';
+  const field = (label, auto) => { const i = el('input', 'pw-in'); i.type = 'password'; i.placeholder = label; i.autocomplete = auto; i.setAttribute('aria-label', label); wrap.appendChild(i); return i; };
+  const cur = field('Current password', 'current-password'), a = field('New password', 'new-password'), b = field('Repeat new password', 'new-password'), err = el('div', 'pw-err'); err.setAttribute('role', 'alert'); wrap.appendChild(err);
+  mkModal('Change password', wrap, [['Cancel', 'btn-outline', c => c()], ['Save', 'btn-post', async (c, bt) => {
+    if (a.value.length < 6) { err.textContent = 'Password needs at least 6 characters.'; return; }
+    if (a.value !== b.value) { err.textContent = 'Those passwords don’t match.'; return; }
+    bt.disabled = true;
+    // checks the current password without starting a second session, which would skip two-factor
+    const chk = await sb.rpc('login_email', { h: me.handle, pw: cur.value });
+    if (chk.error || !chk.data) { err.textContent = chk.error ? chk.error.message : 'Your current password is wrong.'; bt.disabled = false; return; }
+    const { error } = await sb.auth.updateUser({ password: a.value });
+    if (error) { err.textContent = error.message; bt.disabled = false; return; }
+    c(); toast('Password changed');
+  }]]);
+  setTimeout(() => cur.focus(), 60);
+}
+
 function showAuth(on){ $('authView').classList.toggle('hide',!on); $('appView').classList.toggle('hide',on); }
 let step = 1, pendingPhoto = null, pickedPhoto = null;
 function setSignup(v){
@@ -954,6 +974,7 @@ function setSignup(v){
   $('aSwap').textContent = v ? 'Already have an account? Sign in' : 'Create an account';
   $('aPass').autocomplete = v ? 'new-password' : 'current-password';
   $('aEmailLbl').textContent = v ? 'Email' : 'Email or username';
+  $('aForgot').classList.toggle('hide', v);
   showStep(1);
 }
 function showStep(n){
@@ -1031,6 +1052,14 @@ $('aPhoto').onchange = e => {
   })();
 })();
 $('aSwap').onclick = () => setSignup(!signup);
+$('aForgot').onclick = async () => {
+  const who = $('aEmail').value.trim(), err = $('aErr'), b = $('aForgot');
+  if (!who) { err.textContent = 'Type your email or username above, then press “Forgot password?” again.'; $('aEmail').focus(); return; }
+  b.disabled = true;
+  const { error } = await sb.rpc('request_password_reset', { ident: who });
+  b.disabled = false;
+  err.textContent = error ? error.message : 'If that account exists, the admins have been told. One of them will get a new password to you.';
+};
 $('aShow').onclick = () => {
   const show = $('aPass').type === 'password';
   $('aPass').type = show ? 'text' : 'password';
@@ -3024,7 +3053,9 @@ const NT_SVG = d => '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" str
 const NT_TYPES = {
   like: [ICONS.heartFill, '244, 63, 94', 'liked your post'], repost: [ICONS.repost, '0, 186, 124', 'reposted your post'], quote: [ICONS.quote, 'var(--accent-rgb)', 'quoted your post'],
   reply: [ICONS.reply, 'var(--accent-rgb)', 'replied to your post'], mention: ['<b>@</b>', '251, 191, 36', 'mentioned you'],
-  follow: [NT_SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>'), 'var(--accent-rgb)', 'followed you']
+  follow: [NT_SVG('<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>'), 'var(--accent-rgb)', 'followed you'],
+  password_request: [NT_SVG('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>'), '251, 191, 36', 'forgot their password and needs a new one'],
+  password_changed: [NT_SVG('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>'), 'var(--accent-rgb)', 'set a new password for your account']
 };
 function renderNotifs(feed, tabs, topbar) {
   pageHead('Notifications', '', false);
@@ -3066,7 +3097,7 @@ function renderNotifs(feed, tabs, topbar) {
     const post = n.p && posts.find(x => x.id === n.p.id);
     if (post && (post.body || post.image_url)) b.appendChild(el('div', 'nt-snip', post.body || 'Photo'));
     r.append(ic, b);
-    r.onclick = () => { if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) Route.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
+    r.onclick = () => { if (n.k === 'password_request') location.href = 'admin/?p=' + (g.users.length > 1 ? 'overview' : 'members/' + u.id); else if (n.k === 'password_changed') openPasswordModal(); else if (n.k !== 'follow') openPostDetail(n.p.id); else if (g.users.length > 1) Route.hash = '#/profile/' + me.handle + '/followers'; else openProfile(u.handle); };
     feed.appendChild(r);
   });
   ntMark(); if (srvNotifOk && srvNotifs.some(r => !r.read_at)) sb.rpc('mark_notifications_read').then(() => loadNotifs()); updateNotifBadge();
@@ -3443,7 +3474,7 @@ function buildNotifs() {
   if (!srvNotifOk) return buildNotifsLocal();
   if (view.t !== 'notifs') ntFresh.clear(); else srvNotifs.forEach(r => { if (!r.read_at) ntFresh.add(r.id); });
   return srvNotifs.map(r => ({ id: r.id, k: r.kind, u: r.actor, p: r.post_id ? (posts.find(x => x.id === r.post_id) || { id: r.post_id, body: '' }) : null, t: new Date(r.created_at).getTime(), unread: !r.read_at }))
-    .filter(n => NT_TYPES[n.k] && (n.k === 'follow' || n.p) && profilesById[n.u] && !isHiddenUser(n.u));
+    .filter(n => NT_TYPES[n.k] && (n.k === 'follow' || n.k.startsWith('password') || n.p) && profilesById[n.u] && !isHiddenUser(n.u));
 }
 
 let trendRows = null;
