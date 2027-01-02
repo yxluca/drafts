@@ -1808,8 +1808,17 @@ function renderPostDetail(feed) {
     load();
   };
   qInput.onkeydown = e => { if (e.key === 'Enter' && !qBtn.disabled) qBtn.click(); };
-  quickBar.append(qAv, qInput, qMedia, qBtn, qPrev);
-  if (GIPHY_KEY) qMedia.after(gifButton('quick-media', () => quickDraft.media, () => { showPrev(); refresh(); }));
+  const qTools = el('div', 'quick-tools'), qEmoWrap = el('span', 'cx-emo-wrap');
+  const qEmo = el('button', 'quick-media dm-emo'), qPanel = el('div', 'dm-emoji hide');
+  qEmo.type = 'button'; qEmo.title = 'Emoji'; qEmo.setAttribute('aria-label', 'Emoji'); qEmo.innerHTML = $('inlineEmojiBtn').innerHTML;
+  qPanel.setAttribute('role', 'dialog'); qPanel.setAttribute('aria-label', 'Emoji picker');
+  qEmoWrap.append(qEmo);
+  qTools.appendChild(qMedia);
+  if (GIPHY_KEY) qTools.appendChild(gifButton('quick-media', () => quickDraft.media, () => { showPrev(); refresh(); }));
+  qTools.appendChild(qEmoWrap);
+  dmEmojiInit(qPanel, qEmo, qInput);
+  quickBar.append(qAv, qInput, qTools, qBtn, qPrev, qPanel);
+  qEmo.addEventListener('click', () => setTimeout(() => qPanel.scrollIntoView({ block: 'nearest' }), 200));   // on phones it opens under the box
   feed.appendChild(quickBar);
 
   const directReplies = posts

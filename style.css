@@ -1797,8 +1797,8 @@ body:is([data-view="all"],[data-view="following"]) .tabs{top:0}
 .composer textarea::placeholder{color:var(--muted)}
 .cx-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border)}
 .composer:not(:focus-within) .cx-bar{border-top-color:transparent}
-.cx-tools{display:flex;align-items:center;margin-left:-8px}
-.cx-tool{width:36px;height:36px;display:grid;place-items:center;border-radius:999px;color:var(--accent);cursor:pointer}
+.cx-tools{display:flex;align-items:center;margin-left:-5px}
+.cx-tool{width:30px;height:32px;display:grid;place-items:center;border-radius:999px;color:var(--accent);cursor:pointer}
 .cx-tool:hover{background:rgba(var(--accent-rgb),.12)}
 .cx-tool .ico{width:20px;height:20px}
 .cx-emo-wrap{position:relative;display:inline-flex}
@@ -1924,6 +1924,12 @@ dialog#gifD[open]{display:flex;flex-direction:column}
 .quotes-link{color:var(--accent);font-size:15px}
 .quick-reply-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
 .quick-reply-bar>.avatar{width:40px;height:40px;flex:none}
+.quick-tools{display:flex;align-items:center;flex:none}
+.quick-tools .quick-media{width:30px;height:32px}
+.quick-reply-bar{position:relative}
+.quick-reply-bar>.dm-emoji{left:auto;right:16px;top:calc(100% - 6px);bottom:auto;width:min(340px,calc(100% - 32px))}
+.quick-reply-bar:has(.dm-emoji:not(.hide)){z-index:10}
+@media (max-width:600px){.quick-reply-bar>.dm-emoji{position:static;flex:0 0 100%;width:100%;scroll-margin-bottom:calc(var(--bar) + 8px)}}
 .quick-reply-bar textarea,.quick-reply-bar input:not([type=file]){flex:1;min-width:0;font-size:20px;resize:none;background:transparent;padding:8px 0}
 
 /* ---------- empty states ---------- */
@@ -2394,3 +2400,7 @@ dialog#draftsD[open]{display:flex;flex-direction:column}
 .dr-del:hover{background:rgba(244,33,46,.12);color:#f4212e}
 .dr-del svg{width:18px;height:18px}
 .dr-empty{padding:40px 24px;text-align:center;color:var(--muted)}
+
+/* the sidebar scrolls only on short screens: a scrolling box cuts the Post button's glow off at its edges */
+@media (min-width:601px) and (min-height:760px){.sidebar{overflow:visible}}
+@media (min-width:601px) and (max-height:759px){.sidebar .post-btn,.sidebar .post-btn:hover{box-shadow:0 0 8px rgba(var(--accent-rgb),.3)}}
