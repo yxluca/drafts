@@ -2469,7 +2469,7 @@ dialog.leaving::backdrop{background:transparent!important;transition:background 
 
 /* ===== blurred posts ===== */
 .spoil{position:relative;margin-top:4px;border-radius:14px}
-.spoil-in{transition:filter .45s var(--m-out),opacity .45s var(--m-out)}
+.spoil-in{transition:opacity .45s var(--m-out)}  /* not the blur itself: animating it can crash Safari */
 .spoil:not(.open){overflow:hidden;min-height:64px}
 .spoil:not(.open) .spoil-in{filter:blur(14px);opacity:.65;pointer-events:none;user-select:none}
 .spoil-show{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;border-radius:14px;background:color-mix(in srgb,var(--text) 6%,transparent)}
@@ -2494,3 +2494,4 @@ html[data-theme="light"] .sc-in{color-scheme:light}
 .sc-del{color:var(--danger);font-weight:600}
 
 @media (max-width:440px){.cx-bar .cx-tools{gap:0}.cx-bar .cx-tool{width:27px}.cx-bar .btn-post{padding-left:12px;padding-right:12px}}
+@media (max-width:440px){.cx-bar{flex-wrap:wrap}.cx-bar .cx-right{margin-left:auto}}
