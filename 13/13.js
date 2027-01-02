@@ -26,28 +26,34 @@
   const scroll0 = window.scrollTo.bind(window);
   window.scrollTo = function (a, b) { if (typeof a === 'object') scroll0(Object.assign({}, a, { behavior: 'instant' })); else scroll0(a, b); };
 
+  const soften = rules => { for (const r of rules) { if (r.cssRules) soften(r.cssRules); if (r.style) { if (+r.style.fontWeight > 700) r.style.fontWeight = '700'; if (r.style.letterSpacing.startsWith('-')) r.style.letterSpacing = 'normal'; } } };
+  for (const sheet of document.styleSheets) { try { soften(sheet.cssRules); } catch (e) {} }   // another site's sheet cannot be read
+
+  /* ---------- drop-down menus open under their button ---------- */
+  const under = (menu, anchor) => {
+    const r = anchor.getBoundingClientRect(); if (!menu || !r.width) return;
+    const h = menu.offsetHeight, w = menu.offsetWidth, below = r.bottom + 8 + h <= innerHeight;
+    menu.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    menu.classList.toggle('up13', !below);
+  };
+  if (wide) { const acm0 = window.__acm; window.__acm = function (a) { acm0(a); const m = [...document.querySelectorAll('.acm:not(.out)')].pop(); under(m, a); }; }
+
   /* ---------- nobody's picture yet: a white pen on a colour ---------- */
   const COLOURS = ['#5ab9e8', '#4fb3a6', '#f5a43b', '#e7637b', '#8c7ad0', '#7cb65b'];
   const blank = c => 'url("' + svgUrl('viewBox="-7 -7 38 38" fill="#fff">' + PATHS) + '") center / cover, ' + c;
   const face = avatar;
   avatar = function (p, node, big) {
     const a = face(p, node, big), handle = String((p && p.handle) || '');
-    // the Drafts account wears the 2013 logo here, in your accent colour
-    if (handle.toLowerCase() === 'drafts') a.style.background = blank('var(--b-bot)');
+    // the Drafts account keeps its black tile and blue pen, drawn as the 2013 logo
+    if (handle.toLowerCase() === 'drafts') a.style.background = 'url("' + svgUrl('viewBox="-6 -6 36 36" fill="#38bdf8">' + PATHS) + '") center / cover, #000';
     else if (!p || !p.avatar_url) { let n = 0; for (const ch of handle) n = (n * 31 + ch.charCodeAt(0)) >>> 0; a.style.background = blank(COLOURS[n % COLOURS.length]); }
     return a;
   };
 
   /* ---------- posts ---------- */
-  const fill = d => '<svg class="xi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
-  const STAR = 'M12 2.500 14.900 8.700l6.600.9-4.800 4.700 1.200 6.700L12 17.700 6.100 21l1.200-6.700L2.500 9.600l6.600-.9z';
-  Object.assign(X_ICO, {
-    reply: fill('M10 4.500 2 11.500l8 7V14c5.200 0 8.700 1.600 11 5.500C20.600 13 16.800 9.300 10 8.800z'),
-    repost: fill('M6 5 1.500 10H4.500v8.500H14L11.500 15.800H7.500V10H10.500zM18 19l4.500-5h-3V5.500H10L12.500 8.200h4V14H13.500z'),
-    like: fill(STAR), liked: fill(STAR),
-    more: fill('M5 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600zM12 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600zM19 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600z')
-  });
-  if (NT_TYPES.like) { NT_TYPES.like[0] = fill(STAR); NT_TYPES.like[1] = '255, 172, 51'; NT_TYPES.like[2] = 'favorited your Draft'; }
+  const fill = n => G13.ico(n);
+  if (NT_TYPES.like) { NT_TYPES.like[0] = fill('star'); NT_TYPES.like[1] = '255, 172, 51'; NT_TYPES.like[2] = 'favorited your Draft'; }
   ['repost', 'quote', 'reply'].forEach(k => { if (NT_TYPES[k]) NT_TYPES[k][2] = NT_TYPES[k][2].replace('your post', 'your Draft'); });
 
   let moreFor = null;   // the post whose "More" was pressed, so the menu can offer what 2013 had no button for
@@ -60,6 +66,7 @@
         ['Copy link', () => copyPostLink(s.id), false, X_ICO.link], ['Send via Direct Message', () => sharePostByDM(url), false, X_ICO.mail]];
     }
     menu0(anchor, items);
+    under(document.querySelector('.mn-pop'), anchor);
   };
   const bar0 = actionBar;
   actionBar = function (shown, author, focused) {
@@ -73,7 +80,7 @@
     const more = make('button', 'act a-more', '<span class="act-i">' + X_ICO.more + '</span><span class="act-l">More</span>'); more.type = 'button'; more.title = 'More';
     more.onclick = e => { e.stopPropagation(); moreFor = shown; openPostMenu(more, shown, shown, author, focused); };
     if (shown.user_id === me.id) {
-      const del = make('button', 'act a-del', '<span class="act-i">' + fill('M9 3h6l1 2h4v2.500H4V5h4zM6 9h12l-1 12H7z') + '</span><span class="act-l">Delete</span>'); del.type = 'button'; del.title = 'Delete';
+      const del = make('button', 'act a-del', '<span class="act-i">' + fill('trash') + '</span><span class="act-l">Delete</span>'); del.type = 'button'; del.title = 'Delete';
       del.onclick = async e => { e.stopPropagation(); if (await deletePost(shown.id) && view.t === 'post' && view.postId === shown.id) goBack(); };
       bar.appendChild(del);
     }
@@ -91,7 +98,14 @@
 
   const cardFoot = () => make('div', 'foot13', '<span>© 2013 Drafts</span><a href="blog/">About</a><a href="tickets/">Help</a>');
   const detail0 = renderPostDetail;
+  let fadedPost = null;   // the post that has already faded in, so a like does not replay it
+  const fadeIn = feed => {
+    if (view.postId === fadedPost) return;
+    fadedPost = view.postId; feed.classList.remove('fade13'); void feed.offsetWidth; feed.classList.add('fade13');
+  };
+  addEventListener('hashchange', () => { if (view.t !== 'post') fadedPost = null; });
   renderPostDetail = function (feed) {
+    fadeIn(feed);
     detail0(feed);
     feed.querySelectorAll('.detail-stats-bar button').forEach(b => { const t = b.lastChild; t.textContent = t.textContent.replace('Like', 'Favorite'); const n = b.querySelector('strong'); if (/K|M/.test(n.textContent)) return; n.textContent = Number(n.textContent).toLocaleString('en-US'); });
     const q = feed.querySelector('.quick-reply-bar input'); if (q) q.placeholder = 'Reply to @' + ((feed.querySelector('.detail-focus .handle') || {}).textContent || '').slice(1);
@@ -159,6 +173,7 @@
   });
   $id('modalTxt').placeholder = 'Compose new Draft...'; $id('txt').placeholder = 'Compose new Draft...';
   const saved = $id('draftsBtn'); if (saved) saved.textContent = 'Saved';
+  const look = document.querySelector('.sx-pane[data-t="appearance"] .sx-desc'); if (look) look.textContent = 'Manage the accent colour and how tight the timeline is. These settings affect this device only.';
   const legal = document.querySelector('.legal span'); if (legal) legal.textContent = '© 2013 Drafts';
 
   // Drafts resets the box's hint when the composer changes mode, so keep putting the 2013 one back
@@ -208,10 +223,11 @@
   // everything 2013 did not have a tab for lives under the cog
   const menu = make('div', 't13-menu hide');
   ['navBookmarks', 'navBlog', 'navPlus', 'intBtn'].forEach(id => menu.appendChild($id(id)));
+  menu.querySelector('#navPlus').insertAdjacentHTML('afterbegin', G13.ico('seal'));
   [['Settings', X_ICO.gear, () => openSettings()], ['Muted and blocked', X_ICO.block, () => openBlocked()], ['Install app', X_ICO.install, () => openInstall()], ['Log out', X_ICO.out, () => logoutUser()]].forEach(([label, ico, fn]) => {
     const b = make('button', '', ico); b.type = 'button'; b.appendChild(text('span', '', label)); b.onclick = fn; menu.appendChild(b);
   });
-  const cog = make('button', 't13-cog', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2h4l.5 2.800 1.700.7 2.300-1.600 2.800 2.800-1.600 2.300.7 1.700 2.800.5v4l-2.800.5-.7 1.700 1.600 2.300-2.800 2.800-2.300-1.600-1.700.7L14 22h-4l-.5-2.800-1.700-.7-2.300 1.600-2.800-2.800 1.600-2.300-.7-1.700L.8 14v-4l2.800-.5.700-1.700-1.600-2.300 2.800-2.800 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>');
+  const cog = make('button', 't13-cog', G13.ico('gear'));
   cog.type = 'button'; cog.title = 'More'; cog.setAttribute('aria-label', 'More');
   cog.onclick = e => { e.stopPropagation(); menu.classList.toggle('hide'); };
   document.addEventListener('click', e => { if (!e.target.closest('.t13-cog')) menu.classList.add('hide'); });

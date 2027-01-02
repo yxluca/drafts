@@ -1,7 +1,7 @@
 /* Drafts13: Drafts as it might have looked in 2013. Everything here sits on top of style.css.
    Surfaces are flat; only buttons get the glossy two-tone of the time. */
 html.d13, html.d13[data-theme], html.d13[data-theme][data-accent] {
-  --bg:#c0deed; --main-bg:#fff; --card:#fff; --input-bg:#fff; --head-bg:#fff; --text:#333; --muted:#999; --border:#e8e8e8; --border-strong:#ccc;
+  --bg:var(--page13); --page13:color-mix(in srgb,var(--accent) 24%,#fff); --tint:color-mix(in srgb,var(--accent) 9%,#fff); --tint-line:color-mix(in srgb,var(--accent) 36%,#fff); --main-bg:#fff; --card:#fff; --input-bg:#fff; --head-bg:#fff; --text:#333; --muted:#999; --border:#e8e8e8; --border-strong:#ccc;
   --hover:#f5f5f5; --danger:#d40d12; --font:"Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:light;
   --b-top:#33bcef; --b-bot:#019ad2; --b-line:#057ed0; --link:#0084b4;
 }
@@ -10,7 +10,7 @@ html.d13[data-theme][data-accent] { --b-top:color-mix(in srgb,var(--accent) 72%,
 /* the accent stays, its gradients and glow do not */
 html.d13, html.d13[data-theme][data-accent] { --accent-grad:linear-gradient(var(--accent),var(--accent)) !important; --glow:none !important; --ambient-1:transparent !important; --ambient-2:transparent !important; }
 html.d13[data-accent] :is(.post-btn,.btn-post,.tk-btn,.gate-btn,.toast) { animation:none; }   /* no drifting gradients */
-html.d13 body { background:#c0deed; font-family:var(--font); font-size:14px; color:#333; }
+html.d13 body { background:var(--page13); font-family:var(--font); font-size:14px; color:#333; }
 html.d13 button, html.d13 input, html.d13 textarea { font-family:inherit; }
 html.d13 .w13 { width:min(900px,100% - 20px); margin:0 auto; }
 html.d13 a, html.d13 .tag, html.d13 .bio-link, html.d13 .reply-handle, html.d13 .accent-link { color:var(--link); }
@@ -30,7 +30,7 @@ html.d13 .pen13 { display:block; }
 html.d13 .btn-follow .pen13 { display:inline-block; width:13px; height:13px; margin-right:5px; vertical-align:-2px; color:var(--accent); }
 
 /* ---------- signed out ---------- */
-html.d13 #authView { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; background:#6fb7e3; overflow-x:hidden; }
+html.d13 #authView { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; background:color-mix(in srgb,var(--accent) 55%,#fff); overflow-x:hidden; }
 html.d13 #authView.hide { display:none; }
 html.d13 .signin-side, html.d13 .paper-top { display:none; }
 html.d13 .a13-bar { background:#292929; box-shadow:0 1px 3px rgba(0,0,0,.4); height:40px; }
@@ -51,19 +51,19 @@ html.d13 .a13-phone::before { content:""; position:absolute; top:13px; left:50%;
 html.d13 .a13-phone::after { content:""; position:absolute; bottom:7px; left:50%; width:16px; height:16px; margin-left:-8px; border-radius:50%; border:1px solid #555; }
 html.d13 .a13-phone.one { left:0; top:0; } html.d13 .a13-phone.two { left:90px; top:26px; }
 html.d13 .a13-phone .scr { height:100%; overflow:hidden; background:#fff; }
-html.d13 .a13-phone header { background:#2aa9e0; color:#fff; font-size:9px; font-weight:700; padding:4px 6px; }
+html.d13 .a13-phone header { background:var(--accent); color:#fff; font-size:9px; font-weight:700; padding:4px 6px; }
 html.d13 .a13-phone ul { list-style:none; margin:0; padding:0; }
 html.d13 .a13-phone li { display:flex; gap:4px; padding:5px; border-bottom:1px solid #eee; font-size:7.5px; line-height:1.3; color:#333; }
 html.d13 .a13-phone li i { flex:none; width:18px; height:18px; border-radius:3px; }
 html.d13 .a13-phone li b { display:block; }
-html.d13 .a13-phone .pic { height:96px; margin:6px; border-radius:3px; background:#34477d; }
+html.d13 .a13-phone .pic { height:96px; margin:6px; border-radius:3px; background:color-mix(in srgb,var(--accent) 55%,#000); }
 html.d13 .a13-right { display:grid; gap:12px; }
 html.d13 .signin-main { display:block; background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:4px; padding:12px; min-height:0; }
 html.d13 .signin-form { width:auto; max-width:none; padding:0; margin:0; background:none; border:0; box-shadow:none; transform:none; animation:none; }
 html.d13 .signin-form h2 { font-size:13px; font-weight:700; margin:0 0 8px; color:#555; }
 html.d13 .fl { display:block; position:relative; margin:0 0 6px; }
 html.d13 .fl input, html.d13 .a13-join input { width:100%; height:30px; box-sizing:border-box; padding:4px 7px; border:1px solid #ccc; border-radius:3px; background:#fff; color:#333; font-size:13px; box-shadow:inset 0 1px 2px rgba(0,0,0,.07); }
-html.d13 .fl input:focus, html.d13 .a13-join input:focus { border-color:#56b4ef; outline:0; box-shadow:0 0 7px rgba(82,168,236,.6); }
+html.d13 .fl input:focus, html.d13 .a13-join input:focus { border-color:var(--accent); outline:0; box-shadow:0 0 6px var(--tint-line); }
 html.d13 .fl span { position:absolute; left:8px; top:7px; color:#999; font-size:13px; pointer-events:none; transform:none; background:none; padding:0; }
 html.d13 .fl input:focus + span, html.d13 .fl input:not(:placeholder-shown) + span { opacity:0; }
 html.d13 .signin-go, html.d13 .a13-join button { border-radius:4px; font-size:13px; font-weight:700; height:30px; padding:0 14px; width:auto; margin:6px 0 0; }
@@ -138,8 +138,8 @@ html.d13 .detail-focus .detail-stats-bar { order:2; gap:0; padding:0; border-top
 html.d13 .detail-focus .detail-stats-bar button { text-align:left; padding:9px 18px 9px 0; margin-right:18px; border-right:1px solid #e8e8e8; font-size:11px; text-transform:uppercase; color:#999; border-radius:0; }
 html.d13 .detail-focus .detail-stats-bar strong { display:block; font-size:15px; color:#333; }
 html.d13 .detail-focus .detail-meta-line { order:3; padding:12px 0 0; font-size:14px; color:#999; }
-html.d13 .quick-reply-bar { background:#e8f5fd; border-top:1px solid #e1e8ed; border-bottom:1px solid #e1e8ed; padding:10px 12px; }
-html.d13 .quick-reply-bar > input { background:#fff; border:1px solid #a6d2e6; border-radius:4px; height:32px; padding:0 8px; font-size:13px; }
+html.d13 .quick-reply-bar { background:var(--tint); border-top:1px solid #e1e8ed; border-bottom:1px solid #e1e8ed; padding:10px 12px; }
+html.d13 .quick-reply-bar > input { background:#fff; border:1px solid var(--tint-line); border-radius:4px; height:32px; padding:0 8px; font-size:13px; }
 html.d13 .foot13 { display:flex; justify-content:center; gap:12px; margin:12px; padding:14px; background:#f9f9f9; border:1px solid #e8e8e8; border-radius:6px; font-size:13px; color:#999; }
 html.d13 .foot13 a { color:#999; }
 
@@ -195,8 +195,8 @@ html.d13 :is(.modal,.sx,.edit-modal,.cf-box,.int-dlg > *,.dlg-box,.ac-box) { bor
 html.d13 dialog { border-radius:6px; }
 html.d13 :is(.modal-header,.edit-header,.sx-head,.ac-head) { border-bottom:1px solid #e8e8e8; min-height:44px; }
 html.d13 .h13 { font-size:16px; font-weight:700; margin:0 auto; }
-html.d13 .composer.in-modal { background:#e8f5fd; padding:10px; border-radius:4px; }
-html.d13 .composer.in-modal textarea { background:#fff; border:1px solid #a6d2e6; border-radius:4px; padding:8px; font-size:14px; min-height:80px; }
+html.d13 .composer.in-modal { background:var(--tint); padding:10px; border-radius:4px; }
+html.d13 .composer.in-modal textarea { background:#fff; border:1px solid var(--tint-line); border-radius:4px; padding:8px; font-size:14px; min-height:80px; }
 html.d13 .drafts-open { background:linear-gradient(#fff,#e2e2e2); border:1px solid #ccc; border-radius:4px; color:#333; font-size:12px; font-weight:700; height:28px; padding:0 10px; }
 html.d13 :is(.mn-pop,.acm) { border:1px solid #bbb; border-radius:5px; box-shadow:0 5px 12px rgba(0,0,0,.2); background:#fff; padding:5px 0; }
 html.d13 :is(.mn-pop,.acm) button { border-radius:0; font-size:13px; font-weight:400; color:#333; padding-block:6px; min-height:0; }
@@ -264,11 +264,11 @@ html.d13-wide .layout { display:grid; grid-template-columns:302px 590px; column-
 html.d13-wide .l13 { display:flex; flex-direction:column; gap:10px; min-width:0; padding-bottom:30px; }
 html.d13-wide .l13 > .box13, html.d13-wide .l13 .widget, html.d13-wide .l13 > .composer { background:#fff; border:1px solid rgba(0,0,0,.12); border-radius:4px; margin:0; }
 html.d13-wide .l13 .widget.hide { display:none; }
-html.d13-wide .l13 > .composer { background:#e8f5fd; padding:10px; display:flex; }
+html.d13-wide .l13 > .composer { background:var(--tint); padding:10px; display:flex; }
 html.d13-wide .l13 > .composer.hide { display:none; }
 html.d13-wide .l13 > .composer > .avatar { display:none; }
 html.d13-wide .l13 > .composer .cx { flex:1; min-width:0; }
-html.d13-wide .l13 > .composer textarea { background:#fff; border:1px solid #a6d2e6; border-radius:4px; padding:7px 8px; font-size:13px; min-height:32px; width:100%; box-sizing:border-box; }
+html.d13-wide .l13 > .composer textarea { background:#fff; border:1px solid var(--tint-line); border-radius:4px; padding:7px 8px; font-size:13px; min-height:32px; width:100%; box-sizing:border-box; }
 html.d13-wide .l13 > .composer .cx-bar { border:0; padding:6px 0 0; flex-wrap:wrap; }
 html.d13-wide .l13 > .composer .cx-right { margin-left:auto; }
 html.d13-wide .me13 .who { display:flex; gap:10px; width:100%; padding:12px; text-align:left; align-items:center; }
@@ -348,3 +348,103 @@ html.d13 #confirmD .cf-ok.danger { background:linear-gradient(#e0574f,#bd2c24) !
 html.d13-wide #navMore { display:none !important; }
 html.d13-wide .t13-menu #navPlus { padding-left:38px; }
 html.d13 :is(#confirmD,#confirmD .cf-box) { border-radius:6px; }
+
+/* ---------- the only movement: a short fade ---------- */
+@keyframes f13 { from { opacity:0; } to { opacity:1; } }
+html.d13 #feed.stagger, html.d13 #feed.fade13, html.d13 .main:has(#feed.stagger) :is(#head,#topbar,#tabs),
+html.d13 .modal-backdrop:not(.hide), html.d13 dialog[open], html.d13 :is(.mn-pop,.acm,.lightbox), html.d13 .t13-menu:not(.hide) { animation:f13 .22s ease !important; }
+
+/* ---------- top bar: names stay on every page, and the search box is spaced evenly ---------- */
+html.d13-wide .t13 .nav button > span:not(.ps) { display:inline !important; }
+html.d13-wide .t13-tools #searchBox { display:flex; align-items:center; gap:6px; padding:0 9px; }
+html.d13-wide .t13-tools #searchBox > svg { position:static; flex:none; margin:0; color:#999; }
+html.d13-wide .t13-tools #searchBox input { flex:1; min-width:0; padding:0 !important; margin:0; }
+
+/* ---------- messages sit in the middle like every other page ---------- */
+html.d13-wide body.on-dm .layout { max-width:902px !important; width:100%; margin:0 auto !important; grid-template-columns:902px !important; }
+
+/* ---------- drop-down menus, 2013: narrow rows, a little point at the top ---------- */
+html.d13 :is(.mn-pop,.acm,.t13-menu) { background:#fff; border:1px solid rgba(0,0,0,.2); border-radius:6px; box-shadow:0 5px 10px rgba(0,0,0,.2); padding:5px 0; min-width:180px; overflow:visible; }
+html.d13 :is(.mn-pop,.acm,.t13-menu)::before { content:""; position:absolute; top:-6px; right:12px; width:10px; height:10px; background:#fff; border:solid rgba(0,0,0,.2); border-width:1px 0 0 1px; transform:rotate(45deg); }
+html.d13 :is(.mn-pop,.acm).up13::before { top:auto; bottom:-6px; border-width:0 1px 1px 0; }
+html.d13 :is(.mn-pop,.t13-menu) button { gap:9px; padding:4px 16px; font-size:13px; line-height:20px; min-height:0; white-space:nowrap; }
+html.d13 :is(.mn-pop,.t13-menu) button svg { width:14px; height:14px; flex:none; }
+html.d13 :is(.mn-pop,.t13-menu) .mn-i { width:14px; height:14px; display:grid; place-items:center; }
+html.d13-wide .t13-menu { top:38px; right:38px; }
+html.d13-wide .t13-menu::before { right:14px; }
+html.d13-wide .t13-menu #navPlus { padding-left:16px; }
+html.d13-wide .t13-menu #navPlus .nav-count { margin-left:auto; }
+
+/* the account list */
+html.d13 .acm { min-width:220px; max-width:260px; }
+html.d13 .acm .r { display:flex; align-items:center; gap:9px; padding:4px 12px; min-height:0; border-radius:0; font-size:13px; font-weight:400; line-height:16px; color:#333; }
+html.d13 .acm .r .avatar { width:30px; height:30px; min-width:30px; }
+html.d13 .acm .r b { display:block; font-size:13px; } html.d13 .acm .r small { display:block; font-size:11px; color:#999; }
+html.d13 .acm .r:hover, html.d13 .acm .r:hover * { background-color:var(--accent); color:#fff; }
+html.d13 .acm .r:hover .avatar { background-color:revert-layer; }
+html.d13 .acm .acm-ck { width:14px; height:14px; margin-left:auto; }
+html.d13 .acm hr { margin:5px 0; border-top:1px solid #e5e5e5; }
+
+/* ---------- boxes that open on top: a title bar, then a plain body ---------- */
+html.d13 :is(.modal-header,.int-head,.ac-head) { background:#fff; border-bottom:1px solid #e8e8e8; padding:9px 14px; min-height:0; }
+html.d13 :is(.modal-header strong,.int-head strong,.ac-head h2,.h13) { font-size:15px; font-weight:700; }
+html.d13 #confirmD { width:min(460px,94vw); padding:0; background:#fff; border:0; }
+html.d13 #confirmD .cf-box { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0; width:100%; padding:0 0 10px; text-align:left; }
+html.d13 #confirmD .cf-box h2 { width:100%; font-size:15px; margin:0; padding:11px 15px; border-bottom:1px solid #e8e8e8; }
+html.d13 #confirmD .cf-box p { width:100%; font-size:13px; color:#333; margin:0 0 10px; padding:14px 15px; border-bottom:1px solid #e8e8e8; }
+html.d13 #confirmD .cf-box button { width:auto; height:30px; min-height:0; padding:0 14px; margin:0 10px 0 0; }
+html.d13 #confirmD .cf-box h2 { order:-3; }
+html.d13 #confirmD .cf-box p { order:-2; }
+html.d13 #confirmD .cf-no { order:-1; }
+
+/* ---------- settings, as the 2013 settings page: a list on the left, a white sheet on the right ---------- */
+html.d13 .sx { background:#f5f8fa; border:0; border-radius:6px; }
+html.d13 .sx-find { min-height:28px; border-radius:3px; margin:10px 10px 4px; padding:0 8px; gap:6px; }
+html.d13 .sx-find input { font-size:12px; }
+html.d13 .sx-find .sx-i, html.d13 .sx-find svg { width:13px; height:13px; }
+html.d13 .sx-nav { gap:0; padding:0; }
+html.d13 .sx-nav button { min-height:0; padding:9px 12px; font-size:13px; font-weight:400; color:#666; background:none; border:0; border-bottom:1px solid #e8e8e8; border-radius:0; }
+html.d13 .sx-nav button .sx-i, html.d13 .sx-nav button em { display:none; }
+html.d13 .sx-nav button::after { content:"\203A"; margin-left:auto; color:#bbb; font-size:17px; line-height:13px; }
+html.d13 .sx-nav button:hover { background:#f5f8fa; color:#333; }
+html.d13 .sx-nav button.on, html.d13 .sx-nav button.on * { background:#f5f8fa; color:#333; font-weight:700; }
+html.d13 .sx-nav button[data-t=plus] { color:#666; }
+html.d13 .sx-nav hr { margin:0; border:0; }
+html.d13 .sx-head { justify-content:flex-start; min-height:0; padding:12px 16px 2px; border:0; }
+html.d13 .sx-head h3 { font-size:18px; text-align:left; }
+html.d13 .sx-desc { padding:0 16px 12px; font-size:12px; border-bottom:1px solid #e8e8e8; }
+html.d13 .sx-row { padding:10px 16px; gap:0; border-bottom:1px solid #e8e8e8; }
+html.d13 .sx-row > .sx-i, html.d13 .sx-row::after { display:none; }
+html.d13 .sx-row:hover { background:#f5f8fa; }
+html.d13 .sx-row b { font-size:13px; color:var(--link); } html.d13 .sx-row small { font-size:12px; }
+html.d13 .sx-row.dg b { color:var(--danger); }
+html.d13 .sx-body { padding:0 16px; }
+html.d13 .sx .st-h { font-size:13px; font-weight:700; margin:12px 0 6px; }
+html.d13 .st-sw { justify-content:flex-start; flex-direction:row-reverse; gap:10px; padding:10px 0; }
+html.d13 .st-sw > span { flex:1; } html.d13 .st-sw b { font-size:13px; } html.d13 .st-sw small { font-size:12px; }
+html.d13 .st-sw i { width:14px; height:14px; border-radius:3px; background:#fff; border:1px solid #aaa; align-self:flex-start; margin-top:2px; box-shadow:inset 0 1px 2px rgba(0,0,0,.1); }
+html.d13 .st-sw i::after { display:none; }
+html.d13 .st-sw input:checked + i { background:#fff; }
+html.d13 .st-sw input:checked + i::after { display:block; content:""; position:absolute; top:1px; left:4px; width:3px; height:7px; border:solid #333; border-width:0 2px 2px 0; border-radius:0; background:none; transform:rotate(45deg); }
+html.d13 #accentSwatches { grid-template-columns:repeat(auto-fill,26px); gap:6px; justify-content:start; }
+html.d13 #accentSwatches .swatch-btn { width:26px; height:26px; max-width:26px; border-radius:3px; }
+@media (min-width:701px) {
+  html.d13 .sx { grid-template-columns:220px minmax(0,1fr); gap:10px; padding:10px; width:min(820px,94vw); height:min(600px,92vh); }
+  html.d13 .sx-side { background:#fff; border:1px solid #ddd; border-radius:4px; padding:0; gap:0; align-self:start; }
+  html.d13 .sx-main { background:#fff; border:1px solid #ddd; border-radius:4px; }
+  html.d13 .sx-x { top:8px; right:8px; width:26px; height:26px; }
+}
+
+/* the other pop-ups, sized like 2013 */
+html.d13 .plus-card .pl-head { min-height:0; padding:9px 14px; }
+html.d13 .plus-card .pl-head h2 { font-size:15px; }
+html.d13 .plus-card .pl-logo svg { width:18px; height:18px; }
+html.d13 .plus-plans .pl-inbox { font-size:12px; }
+html.d13 .plus-plans :is(h3,h4) { font-size:14px; }
+html.d13 .hub h2 { font-size:15px; margin:0; } html.d13 .hub > p { font-size:12px; }
+html.d13 .hub .hub-title b { font-size:13px; color:var(--link); } html.d13 .hub-card small { font-size:12px; }
+html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x) { border:0; border-radius:3px; background:none; box-shadow:none; }
+html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x):is(:hover,:focus,:focus-visible) { background:#eee; outline:0; box-shadow:none; }
+html.d13 .int-box input[type=text], html.d13 .int-box input:not([type]) { border:1px solid #ccc; border-radius:3px; padding:5px 8px; font-size:13px; }
+html.d13 .pl-price { font-size:26px; } html.d13 .pl-price small { font-size:12px; }
+html.d13 .pl-card { border-radius:4px; padding:12px; } html.d13 .pl-card h4, html.d13 .pl-top b { font-size:13px; } html.d13 .pl-card li { font-size:12px; }

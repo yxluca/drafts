@@ -19,7 +19,7 @@
       // the first <base> wins: files come from the main folder, while addresses stay under 13/
       .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="' + root + '">')
       .replace('</head>', '<link rel="stylesheet" href="13/13.css?v=' + v + '">\n</head>')
-      .replace('</body>', '<script src="13/13.js?v=' + v + '"><\/script>\n</body>');
+      .replace('</body>', '<script src="13/icons.js?v=' + v + '"><\/script>\n<script src="13/13.js?v=' + v + '"><\/script>\n</body>');
     document.open(); document.write(page); document.close();
   }).catch(function () { document.body.textContent = 'Drafts could not load. Check your connection and reload.'; });
 })();
