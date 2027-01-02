@@ -57,6 +57,18 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
       must(await opacity() === 1, 'the colour does not appear on hover');
       must(await running(), 'the seal stops on hover');
     }));
+    await check(`${setup}: Plus requests panel slides in and out`, visit(true, '', async p => {
+      const moving = id => p.evaluate(i => (document.getElementById(i)?.getAnimations() || []).map(a => a.animationName), id);
+      await p.click('#navPlus'); await p.waitForSelector('.pl-inbox'); await p.waitForTimeout(500);
+      await p.click('.pl-inbox'); await p.waitForTimeout(60);
+      must((await moving('plusD')).includes('plus-leave'), 'the pop up closes without animating');
+      await p.waitForSelector('#plusSide .ps-card'); 
+      must((await moving('plusSide')).includes('ps-in'), 'the panel does not slide in');
+      await p.waitForTimeout(900); await p.click('#plusSide .plus-x'); await p.waitForTimeout(60);
+      must((await moving('plusSide')).includes('ps-out'), 'the panel closes without animating');
+      await p.waitForTimeout(500);
+      must(!await p.isVisible('#plusSide'), 'the panel stays open');
+    }));
     await check(`${setup}: every theme`, visit(true, '', async p => {
       for (const theme of ['blue', 'daylight', 'dark', 'light']) {
         const got = await p.evaluate(t => { setBaseTheme(t); const h = document.documentElement; return [h.getAttribute('data-theme'), h.hasAttribute('data-glow'), getComputedStyle(document.body).color]; }, theme);

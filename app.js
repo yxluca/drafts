@@ -3675,11 +3675,11 @@ async function openPlus() {
   if (fresh) { Object.assign(me, fresh); applyOfficial(); }
   const d = plusDlg('wide'), card = el('div', 'plus-card plus-plans');
   const head = el('header', 'pl-head'), seal = el('span', 'pl-logo'); seal.innerHTML = ICONS.badgeBlue;
-  head.append(seal, el('h2', null, 'Drafts Plus'), plusBtn('✕', 'plus-x', () => d.close()));
+  head.append(seal, el('h2', null, 'Drafts Plus'), plusBtn('✕', 'plus-x', () => leaveDlg(d)));
   // admins: the requests live in their own side panel, not under the plans
   let inbox = null;
   if (me.is_admin) {
-    inbox = plusBtn('Requests', 'pl-inbox', () => { d.close(); openPlusRequests(); });
+    inbox = plusBtn('Requests', 'pl-inbox', () => leaveDlg(d, () => openPlusRequests('open')));
     sb.from('plus_requests').select('user_id', { count: 'exact', head: true }).eq('status', 'pending').then(({ count }) => { if (count) inbox.append(el('b', null, String(count))); });
   }
   const grid = el('div', 'pl-grid');
@@ -3702,6 +3702,12 @@ async function openPlus() {
   d.append(card);
   if (!d.open) d.showModal();
 }
+// plays the way out first, then closes. Safari cannot animate a dialog that has already closed
+function leaveDlg(d, then) {
+  if (d.classList.contains('leaving')) return;
+  d.classList.add('leaving');
+  setTimeout(() => { d.close(); d.classList.remove('leaving'); if (then) then(); }, 240);
+}
 function plusDlg(cls) { const d = makeDlg('plusD'); d.className = 'int-dlg' + (cls ? ' ' + cls : ''); return d; }
 
 function askPlus() {
@@ -3720,23 +3726,28 @@ function askPlus() {
 
 // the requests panel: slides in from the side, waiting people first
 let plusTab = 'pending';
-async function openPlusRequests() {
+// how: 'open' slides the cards in, 'next' / 'prev' follow a tab change, nothing redraws quietly
+async function openPlusRequests(how) {
   if (!me || !me.is_admin) return;
   let d = $('plusSide');
-  if (!d) { d = makeDlg('plusSide'); d.className = 'int-dlg plus-side'; d.setAttribute('aria-label', 'Plus requests'); }
+  if (!d) {
+    d = makeDlg('plusSide'); d.className = 'int-dlg plus-side'; d.setAttribute('aria-label', 'Plus requests');
+    d.onclick = e => { if (e.target === d) leaveDlg(d); };
+    d.addEventListener('cancel', e => { e.preventDefault(); leaveDlg(d); });
+  }
   const { data: rows, error } = await sb.from('plus_requests').select('*').neq('status', 'declined').order('created_at');
   if (error) return toast(error.message, 'err');
   const ids = (rows || []).map(r => r.user_id);
   const { data: people } = ids.length ? await sb.from('profiles').select('*').in('id', ids) : { data: [] };
   const waiting = (rows || []).filter(r => r.status === 'pending'), members = (rows || []).filter(r => r.status !== 'pending');
   const head = el('header', 'ps-head'), title = el('h2', null, 'Plus requests');
-  head.append(title, plusBtn('✕', 'plus-x', () => d.close()));
+  head.append(title, plusBtn('✕', 'plus-x', () => leaveDlg(d)));
   const tabs = el('div', 'ps-tabs'); tabs.setAttribute('role', 'tablist');
   [['pending', 'Waiting', waiting.length], ['members', 'Members', members.length]].forEach(([k, l, n]) => {
-    const b = plusBtn(l, plusTab === k ? 'on' : '', () => { plusTab = k; openPlusRequests(); });
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(plusTab === k)); b.append(el('b', null, String(n))); tabs.appendChild(b);
+    const b = plusBtn(l, plusTab === k ? 'on' : '', () => { if (plusTab === k) return; plusTab = k; openPlusRequests(k === 'members' ? 'next' : 'prev'); });
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(plusTab === k)); b.append(el('b', how ? null : 'bump', String(n))); tabs.appendChild(b);
   });
-  const list = el('div', 'ps-list'), shown = plusTab === 'pending' ? waiting : members;
+  const list = el('div', 'ps-list' + (how ? ' ' + how : '')), shown = plusTab === 'pending' ? waiting : members;
   shown.forEach(r => {
     const u = (people || []).find(p => p.id === r.user_id); if (!u) return;
     const card = el('article', 'ps-card'), top = el('div', 'ps-top'), who = el('div', 'ps-who');
@@ -3747,7 +3758,7 @@ async function openPlusRequests() {
       const { error } = await sb.rpc('plus_decide', { p_user: u.id, p_ok: ok });
       if (error) { card.querySelectorAll('button').forEach(b => b.disabled = false); return toast(error.message, 'err'); }
       card.classList.add(ok ? 'gone-ok' : 'gone-no');
-      toast(done); plusRefresh(); setTimeout(openPlusRequests, 260);
+      toast(done); plusRefresh(); setTimeout(() => openPlusRequests(), 260);
     };
     const acts = el('div', 'ps-acts');
     if (r.status === 'pending') {
@@ -3764,6 +3775,7 @@ async function openPlusRequests() {
     }
     card.appendChild(acts); list.appendChild(card);
   });
+  [...list.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 8)));
   if (!list.children.length) list.appendChild(el('p', 'ps-empty', plusTab === 'pending' ? 'All caught up. Nobody is waiting.' : 'Nobody has Plus from a request yet.'));
   d.textContent = '';
   d.append(head, tabs, list);
