@@ -1,0 +1,74 @@
+// Opens the site in real browsers, against the pretend backend, and fails if something visibly breaks.
+const fs = require('fs'), path = require('path'), playwright = require('playwright');
+const fake = require('./fake-backend.js');
+const R = path.join(__dirname, '..');
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', json: 'application/json' };
+// WebKit is the engine behind Safari, including on iPad
+const SETUPS = { 'desktop Chrome': ['chromium', { viewport: { width: 1280, height: 850 } }], 'iPad Safari': ['webkit', playwright.devices['iPad (gen 7) landscape']] };
+const only = process.env.BROWSERS && process.env.BROWSERS.split(',');
+const bad = [];
+
+async function open(browser, opts, signedIn, page) {
+  const ctx = await browser.newContext({ ...opts, serviceWorkers: 'block' });
+  await ctx.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.host === 'cdn.jsdelivr.net') return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: u.pathname.includes('supabase') ? fake(signedIn) : '' });
+    if (u.host !== 'drafts.test') return route.abort();
+    let file = path.join(R, u.pathname.replace(/^\/drafts\//, '/'));
+    if (u.pathname.endsWith('/')) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    let body = fs.readFileSync(file);
+    if (file.endsWith('.html')) body = body.toString().replace(/ integrity="[^"]*"/g, '');
+    return route.fulfill({ contentType: types[file.split('.').pop()] || 'text/plain', body });
+  });
+  const p = await ctx.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto('http://drafts.test/drafts/' + page);
+  await p.waitForTimeout(2500);
+  return { p, ctx, errors };
+}
+
+async function check(name, fn) {
+  try { await fn(); console.log('ok   ' + name); }
+  catch (e) { bad.push(name); console.log('FAIL ' + name + ': ' + e.message.split('\n')[0]); }
+}
+const must = (cond, what) => { if (!cond) throw new Error(what); };
+
+(async () => {
+  for (const [setup, [engine, opts]] of Object.entries(SETUPS)) {
+    if (only && !only.includes(engine)) continue;
+    const browser = await playwright[engine].launch();
+    const visit = (signedIn, page, fn) => async () => {
+      const s = await open(browser, opts, signedIn, page);
+      try { await fn(s.p); must(!s.errors.length, 'page error: ' + s.errors[0]); } finally { await s.ctx.close(); }
+    };
+    await check(`${setup}: sign-in page`, visit(false, '', async p => {
+      must(await p.isVisible('#aGo'), 'no sign-in button');
+      must(await p.isVisible('#aForgot'), 'no "Forgot password?"');
+    }));
+    await check(`${setup}: home feed`, visit(true, '', async p => {
+      must(await p.getByText('movie night on friday?').first().isVisible(), 'posts do not show');
+    }));
+    await check(`${setup}: Plus seal turns and fills on hover`, visit(true, '', async p => {
+      const opacity = () => p.evaluate(() => +getComputedStyle(document.querySelector('#navPlus .ps-fill')).opacity);
+      const running = () => p.evaluate(() => document.querySelector('#navPlus .ps-turn').getAnimations().some(a => a.playState === 'running'));
+      must(await running(), 'the seal is not turning');
+      await p.hover('#navPlus'); await p.waitForTimeout(700);
+      must(await opacity() === 1, 'the colour does not appear on hover');
+      must(await running(), 'the seal stops on hover');
+    }));
+    await check(`${setup}: every theme`, visit(true, '', async p => {
+      for (const theme of ['blue', 'daylight', 'dark', 'light']) {
+        const got = await p.evaluate(t => { setBaseTheme(t); const h = document.documentElement; return [h.getAttribute('data-theme'), h.hasAttribute('data-glow'), getComputedStyle(document.body).color]; }, theme);
+        const want = { blue: [null, false], daylight: ['light', true], dark: ['dark', false], light: ['light', false] }[theme];
+        must(got[0] === want[0] && got[1] === want[1], `${theme} did not apply`);
+      }
+    }));
+    for (const page of ['admin/', 'tickets/', 'blog/']) await check(`${setup}: ${page}`, visit(true, page, async p => {
+      must((await p.innerText('body')).trim().length > 20, 'the page is blank');
+    }));
+    await browser.close();
+  }
+  if (bad.length) { console.error(`\n${bad.length} check(s) failed`); process.exit(1); }
+  console.log('\nbrowser checks passed');
+})();

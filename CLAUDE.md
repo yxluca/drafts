@@ -1,6 +1,6 @@
 # Working rules for Drafts
 
-When luca asks for a feature or fix: build it, test it, run any database updates, commit, open a PR and merge it without asking.
+When luca asks for a feature or fix: build it, test it, run any database updates, commit, open a PR and merge it without asking. Merge only once the PR's checks (`.github/workflows/checks.yml`) pass; if one fails, fix the cause instead of skipping it.
 
 Ask first before deleting data or punishing users.
 
