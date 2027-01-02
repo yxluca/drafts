@@ -2574,7 +2574,9 @@ function openGifPicker(list, changed) {
       if (mine !== turn) return;   // a newer search is on its way
       grid.textContent = '';
       found.forEach(g => {
-        const im = g.images || {}, thumb = (im.fixed_width || {}).url, full = (im.downsized || im.original || {}).url;
+        // small moving preview for the grid; the full-size WebP (much lighter than the GIF) for the post
+        const im = g.images || {}, small = im.fixed_width_downsampled || im.fixed_width || {}, big = im.original || {};
+        const thumb = small.webp || small.url, full = big.webp || (im.downsized_medium || {}).url || big.url;
         if (!thumb || !full) return;
         const b = el('button'), i = el('img'); b.type = 'button'; i.src = thumb; i.alt = g.title || 'GIF'; i.loading = 'lazy';
         b.onclick = () => { list.push({ src: full, alt: (g.title || 'GIF').slice(0, 420) }); d.close(); changed(); };
