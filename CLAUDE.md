@@ -7,3 +7,15 @@ Ask first before deleting data, punishing users or publishing blog posts.
 Posts from the @drafts account are all lowercase, with no periods at the end of sentences.
 
 The session luca and Claude have been building Drafts in is the forever-session for Drafts. Never archive it.
+
+## Version numbers
+
+Drafts is numbered vBIG.NEW.FIX. It was v3.16.1 on 2 January 2027.
+
+- Big: a full remake or redesign (v4.0.0)
+- New: a regular update, such as a new feature
+- Fix: a bug fix, such as spacing or text bugs
+
+One bump per release, for the biggest change in it. Numbers to the right go back to 0, and they don't roll over (v3.0.9 is followed by v3.0.10).
+
+When a change to the site ships, update the number above in the same pull request and tell luca the new one. Changes that don't touch the site, like this file, don't count.
