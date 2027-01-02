@@ -12,7 +12,7 @@ The session luca and Claude have been building Drafts in is the forever-session 
 
 ## Version numbers
 
-Drafts is numbered vBIG.NEW.FIX. It was v3.27.0 on 2 January 2027.
+Drafts is numbered vBIG.NEW.FIX. It was v3.28.0 on 2 January 2027.
 
 - Big: a full remake or redesign (v4.0.0)
 - New: a regular update, such as a new feature
