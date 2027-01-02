@@ -723,7 +723,7 @@ async function adMembers(pane, selId) {
     const inAff = el('input', 'ad-in'); inAff.value = S.aff; inAff.placeholder = 'org_handle (optional)'; inAff.oninput = () => { S.aff = inAff.value; recompute(); };
     const g2 = el('div', 'ad-grid'); g2.append(adField('Role / title badge', inBadge), adField('Affiliated with', adAt(inAff)));
     const sec2 = adSec('Badges & visibility', g2);
-    sec2.append(el('h5', 'ad-sub', 'Verification'), adRadios([['none', 'None', 'No checkmark.'], ['blue', 'Blue', 'Verified person.', '#1d9bf0'], ['gold', 'Gold', 'Organisation or notable account.', '#f7b500'], ['dev', 'Developer', 'Builds or works on Drafts.', '#10b981']], S.vt, v => { S.vt = v; recompute(); }));
+    sec2.append(el('h5', 'ad-sub', 'Verification'), adRadios([['none', 'None', 'No checkmark.'], ['blue', 'Blue', 'Verified person.', '#1d9bf0'], ['gold', 'Gold', 'Organisation or notable account.', '#f7b500'], ['dev', 'Developer', 'Builds or works on Drafts.', '#d97757']], S.vt, v => { S.vt = v; recompute(); }));
     sec2.appendChild(el('h5', 'ad-sub', 'Access'));
     sec2.appendChild(adSwitch('Drafts Plus', 'Longer posts, a longer edit window and a blue checkmark. No request needed.', S.plus, v => { S.plus = v; recompute(); }));
     if (!u.is_admin) sec2.appendChild(adSwitch('Bug tester', 'Can use bug tickets, without admin access.', S.bt === 'yes', v => { S.bt = v ? 'yes' : 'no'; recompute(); }));
