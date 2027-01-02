@@ -2408,12 +2408,11 @@ dialog#draftsD[open]{display:flex;flex-direction:column}
 /* Plus in the sidebar: on hover the seal fills with the accent and turns behind the tick */
 #navPlus svg path:first-of-type{transform-box:fill-box;transform-origin:center}
 #navPlus stop:first-child{stop-color:color-mix(in srgb,var(--accent) 35%,#fff)}#navPlus stop:nth-child(2){stop-color:var(--accent)}#navPlus stop:last-child{stop-color:color-mix(in srgb,var(--accent) 45%,#000)}
-@media (hover:hover){
+/* no hover media query: an iPad with a trackpad reports itself as touch */
 #navPlus:hover svg path:first-of-type{animation:plus-seal-spin 1.6s linear infinite}
 #navPlus:hover svg.i-off path:first-of-type{fill:url(#plusGradA);stroke:url(#plusGradA)}
 #navPlus:hover svg.i-off path:last-of-type{stroke:#fff;stroke-width:2.4}
 #navPlus:hover svg.i-on path:first-of-type{fill:url(#plusGradB);stroke:url(#plusGradB)}
-}
 @keyframes plus-seal-spin{to{transform:rotate(360deg)}}
 /* password dialog */
 .pw-in{display:block;width:100%;margin-bottom:10px;padding:12px;border-radius:12px;background:var(--input-bg);border:1px solid var(--border)}
