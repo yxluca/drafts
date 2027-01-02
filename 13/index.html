@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drafts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{background:#c0deed}</style>
+</head>
+<body>
+<script>
+// Drafts13 is the normal Drafts page wearing 2013. It loads ../index.html and adds its own
+// stylesheet and layout, so every feature and fix in Drafts shows up here too.
+(function () {
+  var root = new URL('../', location.href).href;
+  fetch(root + 'index.html', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (page) {
+    var v = (/app\.js\?v=(\d+)/.exec(page) || [0, 0])[1];
+    page = page
+      .replace('<html lang="en">', '<html lang="en" class="d13">')
+      // the first <base> wins: files come from the main folder, while addresses stay under 13/
+      .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="' + root + '">')
+      .replace('</head>', '<link rel="stylesheet" href="13/13.css?v=' + v + '">\n</head>')
+      .replace('</body>', '<script src="13/13.js?v=' + v + '"><\/script>\n</body>');
+    document.open(); document.write(page); document.close();
+  }).catch(function () { document.body.textContent = 'Drafts could not load. Check your connection and reload.'; });
+})();
+</script>
+<noscript>Drafts needs JavaScript.</noscript>
+</body>
+</html>

@@ -6,7 +6,7 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 // the app page only works from its own folder, so a deep link goes there first
 function appPage(u) {
   const root = new URL('./', location.href), rest = u.pathname.slice(root.pathname.length);
-  const site = /^(blog|admin|tickets)\/(.*)/.exec(rest);
+  const site = /^(blog|admin|tickets|13)\/(.*)/.exec(rest);
   if (site && site[2]) return Response.redirect(root.href + site[1] + '/?p=' + encodeURIComponent(site[2]));
   return !rest || rest === 'index.html' ? caches.match('./index.html') : Response.redirect(root.href + '?p=' + encodeURIComponent(rest));
 }
