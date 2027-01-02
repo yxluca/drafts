@@ -92,6 +92,10 @@ html.d13 .cl-add span { color:#15803d; } html.d13 .cl-del span { color:#b91c1c; 
 html.d13 .toc { position:static; border-left:0; border:1px solid #e8e8e8; border-radius:4px; padding:8px 0; } html.d13 .toc .label { padding-left:10px; }
 html.d13 .toc button { padding:3px 10px; margin:0; font-size:12px; font-weight:400; line-height:16px; color:var(--link); border-left:3px solid transparent; }
 html.d13 .toc button.on { color:#333; font-weight:700; border-left-color:var(--accent); }
+html.d13 .iv { font-size:13px; line-height:19px; gap:10px; }
+html.d13 .iv-av { border-radius:4px; width:30px; height:30px; font-size:13px; }
+html.d13 .iv-bub, html.d13 .iv-a .iv-bub { border-radius:5px; font-size:13px; padding:8px 12px; }
+html.d13 .iv-note { font-size:12px; }
 html.d13 .cards, html.d13 .road { gap:10px; }
 html.d13 .card, html.d13 .season { border-radius:4px; background:#f5f8fa; border:1px solid #e1e8ed; padding:12px 14px; transform:none; }
 html.d13 .card b, html.d13 .season li b { font-size:13px; } html.d13 .card span, html.d13 .season li span, html.d13 .season small { font-size:12px; line-height:17px; }
