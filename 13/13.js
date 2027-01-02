@@ -1,18 +1,164 @@
-// The 2013 layout. It only moves the elements Drafts already has, so their buttons keep working.
+// The 2013 look. Drafts does the work; this only rearranges and redresses what it draws, so buttons keep working.
 (function () {
   const $id = id => document.getElementById(id);
   const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
-  const logo = '<img src="icons/icon-192.png" alt="Drafts">';
+  const text = (tag, cls, t) => { const e = make(tag, cls); e.textContent = t; return e; };
+  const wide = matchMedia('(min-width: 900px)').matches;
+  if (wide) document.documentElement.classList.add('d13-wide');
+
+  /* ---------- the logo: a filled pen, no black tile ---------- */
+  const PEN = '<svg class="pen13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.600 4.500 14.900 15.400 4a2.500 2.500 0 0 1 3.500 0l1.100 1.100a2.500 2.500 0 0 1 0 3.500L9.100 19.500z"/><path d="M12.600 18.800H21V21.400H12.600z"/></svg>';
+  document.querySelectorAll('[data-brand-slot]').forEach(s => { s.innerHTML = PEN; });
+  const icon = document.querySelector('link[rel="icon"]'); if (icon) icon.href = '13/logo.svg';
+
+  /* ---------- 2013 was a light website, whatever theme Drafts is set to ---------- */
+  const themed = applyThemeState;
+  applyThemeState = function () { themed(); const h = document.documentElement; h.setAttribute('data-theme', 'light'); h.removeAttribute('data-glow'); };
+  applyThemeState();
+
+  /* ---------- the egg ---------- */
+  const EGGS = ['#5ab9e8', '#9ad7ce', '#f5a43b', '#e7637b', '#8c7ad0', '#7cb65b'];
+  const egg = c => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#fff" d="M24 9c7 0 13 11.500 13 20 0 7-5.500 11.500-13 11.500S11 36 11 29C11 20.500 17 9 24 9z"/></svg>') + '") center / cover, ' + c;
+  const face = avatar;
+  avatar = function (p, node, big) {
+    const a = face(p, node, big);
+    if (!p || !p.avatar_url) { let n = 0; for (const ch of String((p && p.handle) || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0; a.style.background = egg(EGGS[n % EGGS.length]); }
+    return a;
+  };
+
+  /* ---------- posts ---------- */
+  const fill = d => '<svg class="xi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const STAR = 'M12 2.500 14.900 8.700l6.600.9-4.800 4.700 1.200 6.700L12 17.700 6.100 21l1.200-6.700L2.500 9.600l6.600-.9z';
+  Object.assign(X_ICO, {
+    reply: fill('M10 4.500 2 11.500l8 7V14c5.200 0 8.700 1.600 11 5.500C20.600 13 16.800 9.300 10 8.800z'),
+    repost: fill('M6 5 1.500 10H4.500v8.500H14L11.500 15.800H7.500V10H10.500zM18 19l4.500-5h-3V5.500H10L12.500 8.200h4V14H13.500z'),
+    like: fill(STAR), liked: fill(STAR),
+    more: fill('M5 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600zM12 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600zM19 9.700a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600z')
+  });
+  if (NT_TYPES.like) { NT_TYPES.like[0] = fill(STAR); NT_TYPES.like[1] = '255, 172, 51'; NT_TYPES.like[2] = 'favorited your Draft'; }
+  ['repost', 'quote', 'reply'].forEach(k => { if (NT_TYPES[k]) NT_TYPES[k][2] = NT_TYPES[k][2].replace('your post', 'your Draft'); });
+
+  let moreFor = null;   // the post whose "More" was pressed, so the menu can offer what 2013 had no button for
+  const menu0 = popMenu;
+  popMenu = function (anchor, items) {
+    const s = moreFor; moreFor = null;
+    if (s) {
+      const saved = bookmarkIds.has(String(s.id)), url = Route.full('#/post/' + s.id);
+      items = [...items, [saved ? 'Remove from Bookmarks' : 'Bookmark', () => toggleBookmark(s.id), false, X_ICO.bm],
+        ['Copy link', () => copyPostLink(s.id), false, X_ICO.link], ['Send via Direct Message', () => sharePostByDM(url), false, X_ICO.mail]];
+    }
+    menu0(anchor, items);
+  };
+  const bar0 = actionBar;
+  actionBar = function (shown, author, focused) {
+    const bar = bar0(shown, author, focused);
+    const label = (cls, t) => { const b = bar.querySelector(cls); b.appendChild(text('span', 'act-l', t)); return b; };
+    label('.a-reply', 'Reply');
+    const re = bar.querySelector('.a-repost'); label('.a-repost', re.classList.contains('reposted') ? 'Reposted' : 'Repost');
+    const like = bar.querySelector('.a-like'); label('.a-like', like.classList.contains('liked') ? 'Favorited' : 'Favorite');
+    like.title = like.classList.contains('liked') ? 'Undo favorite' : 'Favorite';
+    bar.querySelector('.a-bm').remove(); bar.querySelector('.a-share').remove();
+    const more = make('button', 'act a-more', '<span class="act-i">' + X_ICO.more + '</span><span class="act-l">More</span>'); more.type = 'button'; more.title = 'More';
+    more.onclick = e => { e.stopPropagation(); moreFor = shown; openPostMenu(more, shown, shown, author, focused); };
+    bar.appendChild(more);
+    if (!focused) {
+      const n = posts.filter(x => x.parent_id === shown.id).length;
+      const open = text('button', 'expand13', n ? 'View conversation' : 'Expand'); open.type = 'button';
+      open.onclick = e => { e.stopPropagation(); openPostDetail(shown.id); };
+      bar.prepend(open);
+    }
+    return bar;
+  };
+  formatFullTime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' - ' +
+    new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const cardFoot = () => make('div', 'foot13', '<span>© 2013 Drafts</span><a href="blog/">About</a><a href="tickets/">Help</a>');
+  const detail0 = renderPostDetail;
+  renderPostDetail = function (feed) {
+    detail0(feed);
+    feed.querySelectorAll('.detail-stats-bar button').forEach(b => { const t = b.lastChild; t.textContent = t.textContent.replace('Like', 'Favorite'); const n = b.querySelector('strong'); if (/K|M/.test(n.textContent)) return; n.textContent = Number(n.textContent).toLocaleString('en-US'); });
+    const q = feed.querySelector('.quick-reply-bar input'); if (q) q.placeholder = 'Reply to @' + ((feed.querySelector('.detail-focus .handle') || {}).textContent || '').slice(1);
+    const f = feed.querySelector('.detail-focus .follow-btn, .detail-focus .btn-follow'); if (f) f.insertAdjacentHTML('afterbegin', PEN);
+    feed.appendChild(cardFoot());
+  };
+
+  /* ---------- page names ---------- */
+  const head0 = pageHead;
+  pageHead = function (title, sub, back) {
+    const names = { Home: 'Drafts', Post: 'Draft', Notifications: view.t === 'notifs' && notifTab === 'mention' ? 'Mentions' : 'Interactions' };
+    head0(names[title] || title, (sub || '').replace(/\bpost(s?)$/, 'Draft$1'), back);
+    const l = document.querySelector('#topbar .top-logo'); if (l) l.innerHTML = PEN;
+  };
+  const tabs0 = addTabs;
+  addTabs = function (list, current, pick) {
+    const names = { Posts: 'Drafts', Likes: 'Favorites', Media: 'Photos', 'For you': 'All' };
+    // notifications are "Connect": interactions, verified, mentions
+    tabs0(list.map(([k, l]) => [k, k === 'all' && l === 'All' && view.t === 'notifs' ? 'Interactions' : names[l] || l]), current, pick);
+  };
+
+  /* ---------- Discover ---------- */
+  const explore0 = renderExplore;
+  renderExplore = function (feed) { if (wide) pageHead('Discover', '', false); explore0(feed); };
+
+  const notifs0 = renderNotifs;
+  renderNotifs = function (feed, tabs, topbar) {
+    notifs0(feed, tabs, topbar);
+    const t = feed.querySelector('.empty span'); if (t) t.textContent = t.textContent.replace('Likes', 'Favorites');
+  };
+
+  const search0 = renderSearch;
+  renderSearch = function (feed) {
+    const bar = $id('topbar');
+    if (view.t === 'search' && !bar.querySelector('.top-t')) { const t = make('div', 'top-t'); t.appendChild(text('h1', '', 'Results for ' + view.q)); bar.appendChild(t); }
+    search0(feed);
+  };
+
+  /* ---------- profiles: centred header over the banner, numbers underneath ---------- */
+  const profile0 = renderProfile;
+  renderProfile = function (feed, head) {
+    profile0(feed, head);
+    const u = view.u, header = head.querySelector('.profile-header'), banner = head.querySelector('.profile-banner');
+    if (!header || !banner) return;
+    const hero = make('div', 'hero13'), bar = make('div', 'bar13');
+    if (u.banner_url) { hero.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.4)), url("' + u.banner_url + '")'; hero.onclick = e => { if (e.target === hero) openLightbox(u.banner_url, 'Banner'); }; }
+    const take = cls => header.querySelector(cls);
+    [take('.profile-avatar'), take('.profile-name'), take('.profile-handle'), take('.profile-bio'), take('.profile-meta')].forEach(n => { if (n) hero.appendChild(n); });
+    const num = (n, label, fn) => { const b = make('button'); b.type = 'button'; b.append(text('b', '', n.toLocaleString('en-US')), text('span', '', label)); b.onclick = fn; return b; };
+    const mine = posts.filter(p => p.user_id === u.id).length;
+    bar.append(num(mine, 'Drafts', () => { profileTab = 'posts'; render(); }),
+      num(follows.filter(x => x.follower === u.id).length, 'Following', () => { Route.hash = '#/profile/' + u.handle + '/following'; }),
+      num(follows.filter(x => x.followee === u.id).length, 'Followers', () => { Route.hash = '#/profile/' + u.handle + '/followers'; }),
+      take('.profile-actions'));
+    banner.remove(); take('.profile-stats').remove(); take('.profile-avatar-wrap').remove();
+    header.prepend(hero, bar);
+  };
+
+  /* ---------- the compose pop-up ---------- */
+  const modalHead = document.querySelector('#composeModal .modal-header');
+  modalHead.insertBefore(text('h2', 'h13', 'Compose new Draft'), modalHead.children[1]);
+  ['send', 'modalSend'].forEach(id => {
+    const b = $id(id), fix = () => { if (b.textContent === 'Post') b.textContent = 'Draft'; };
+    new MutationObserver(fix).observe(b, { childList: true }); fix();
+  });
+  $id('modalTxt').placeholder = 'Compose new Draft...'; $id('txt').placeholder = 'Compose new Draft...';
+  const saved = $id('draftsBtn'); if (saved) saved.textContent = 'Saved';
+  const legal = document.querySelector('.legal span'); if (legal) legal.textContent = '© 2013 Drafts';
+
+  // Drafts resets the box's hint when the composer changes mode, so keep putting the 2013 one back
+  ['txt', 'modalTxt'].forEach(id => {
+    const t = $id(id);
+    new MutationObserver(() => { if (t.placeholder === 'What’s happening?') t.placeholder = 'Compose new Draft...'; }).observe(t, { attributes: true, attributeFilter: ['placeholder'] });
+  });
 
   /* ---------- signed out ---------- */
   const auth = $id('authView'), form = auth.querySelector('.signin-main');
-  const bar = make('div', 'a13-bar', '<div class="w13">' + logo + '<a href="./">Regular Drafts</a></div>');
-  const tweet = (who, text) => '<li><i></i><p><b>' + who + '</b>' + text + '</p></li>';
-  const feed = tweet('sam', 'movie night on friday?') + tweet('alex', 'that trip was unreal') + tweet('mia', 'posting before i overthink it') + tweet('sam', 'who has the photos');
+  const bar = make('div', 'a13-bar', '<div class="w13">' + PEN + '<a href="./">Regular Drafts</a></div>');
+  const tweet = (c, who, t) => '<li><i style=\'background:' + egg(EGGS[c]) + '\'></i><p><b>' + who + '</b>' + t + '</p></li>';
+  const feed = tweet(0, 'sam', 'movie night on friday?') + tweet(2, 'alex', 'that trip was unreal') + tweet(3, 'mia', 'posting before i overthink it') + tweet(0, 'sam', 'who has the photos');
   const welcome = make('div', 'a13-welcome',
     '<div class="a13-text"><h1>Welcome to Drafts.</h1><p>Say it before you overthink it, and see what your friends are up to.</p></div>' +
     '<div class="a13-phones" aria-hidden="true"><div class="a13-phone one"><div class="scr"><header>Home</header><ul>' + feed + '</ul></div></div>' +
-    '<div class="a13-phone two"><div class="scr"><header>Draft</header><ul>' + tweet('mia', 'the night we all said one more episode') + '</ul><div class="pic"></div></div></div></div>' +
+    '<div class="a13-phone two"><div class="scr"><header>Draft</header><ul>' + tweet(3, 'mia', 'the night we all said one more episode') + '</ul><div class="pic"></div></div></div></div>' +
     '<div class="a13-get"><button type="button">Install the <b>Drafts app</b></button><a href="blog/">Read the blog</a></div>');
   welcome.querySelector('.a13-get button').onclick = () => openInstall();
   const join = make('div', 'a13-join',
@@ -25,33 +171,34 @@
   };
   const right = make('div', 'a13-right'); right.append(form, join);
   const main = make('div', 'a13-main w13'); main.append(welcome, right);
-  const foot = make('footer', 'a13-foot', '<a href="./">Drafts</a><a href="blog/">Blog</a><a href="blog/the-history-of-drafts">History</a><a href="tickets/">Tickets</a><span>© ' + new Date().getFullYear() + ' Drafts</span>');
+  const foot = make('footer', 'a13-foot', '<span>© 2013 Drafts</span><a href="./">Regular Drafts</a><a href="blog/">Blog</a><a href="blog/the-history-of-drafts">History</a><a href="tickets/">Help</a>');
   auth.prepend(bar, main); auth.append(foot);
   // while someone is signing up, the second box would only be in the way
   const steps = $id('aSteps'), syncJoin = () => join.classList.toggle('hide', !steps.classList.contains('hide'));
   new MutationObserver(syncJoin).observe(steps, { attributes: true }); syncJoin();
 
-  /* ---------- signed in (wide screens; phones keep the Drafts layout in 2013 colours) ---------- */
-  if (!matchMedia('(min-width: 900px)').matches) return;
-  document.documentElement.classList.add('d13-wide');
+  /* ---------- signed in, wide screens ---------- */
+  if (!wide) return;
   const app = $id('appView'), layout = app.querySelector('.layout'), nav = app.querySelector('.nav');
   const top = make('div', 't13'), inner = make('div', 'w13'), tools = make('div', 't13-tools');
-  const brand = make('button', 't13-logo', logo); brand.type = 'button'; brand.title = 'Home'; brand.onclick = () => goHome();
+  const brand = make('button', 't13-logo', PEN); brand.type = 'button'; brand.title = 'Home'; brand.onclick = () => goHome();
   const names = { navHome: 'Home', navNotifs: 'Connect', navExplore: 'Discover', navProfile: 'Me' };
   Object.entries(names).forEach(([id, label]) => {
     const b = $id(id); [...b.childNodes].filter(n => n.nodeType === 3 || n.tagName === 'SPAN').forEach(n => n.remove());
-    const s = make('span'); s.textContent = label; b.insertBefore(s, b.querySelector('b'));
+    b.insertBefore(text('span', '', label), b.querySelector('b'));
     nav.appendChild(b);
   });
   // everything 2013 did not have a tab for lives under the cog
   const menu = make('div', 't13-menu hide');
   ['navBookmarks', 'navBlog', 'navPlus', 'intBtn', 'navMore'].forEach(id => menu.appendChild($id(id)));
-  const cog = make('button', 't13-cog', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.500-2-3.400-2.300 1a7 7 0 0 0-2-1.200L14.200 3h-4.400l-.4 2.700a7 7 0 0 0-2 1.200l-2.300-1-2 3.400 2 1.500a7 7 0 0 0 0 2.400l-2 1.500 2 3.400 2.300-1a7 7 0 0 0 2 1.200l.4 2.700h4.400l.4-2.700a7 7 0 0 0 2-1.200l2.300 1 2-3.400-2-1.500c.1-.4.100-.8.100-1.200z"/></svg>');
+  const cog = make('button', 't13-cog', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 2h4l.5 2.800 1.700.7 2.300-1.600 2.800 2.800-1.600 2.300.7 1.700 2.800.5v4l-2.800.5-.7 1.700 1.600 2.300-2.800 2.800-2.300-1.600-1.700.7L14 22h-4l-.5-2.800-1.700-.7-2.300 1.600-2.800-2.800 1.600-2.300-.7-1.700L.8 14v-4l2.800-.5.700-1.700-1.600-2.300 2.800-2.800 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>');
   cog.type = 'button'; cog.title = 'More'; cog.setAttribute('aria-label', 'More');
   cog.onclick = e => { e.stopPropagation(); menu.classList.toggle('hide'); };
   document.addEventListener('click', e => { if (!e.target.closest('.t13-cog')) menu.classList.add('hide'); });
-  tools.append($id('searchBox'), $id('navDM'), $id('mePill'), cog, menu, app.querySelector('.post-btn'));
+  const search = $id('searchBox');
+  tools.append(search, $id('navDM'), $id('mePill'), cog, menu, app.querySelector('.post-btn'));
   inner.append(nav, brand, tools); top.appendChild(inner); app.prepend(top);
+  placeSearch = () => { if (search.parentNode !== tools) tools.prepend(search); };   // it stays in the bar
 
   const side = make('aside', 'l13'), card = make('section', 'me13 box13');
   side.append(card, $id('inlineComposer'), $id('plusPromo'), $id('whoBox'), $id('trendBox'), app.querySelector('.legal'));
@@ -61,23 +208,22 @@
   let last = '';
   function drawCard() {
     if (typeof me === 'undefined' || !me) return;
-    const mine = posts.filter(p => p.user_id === me.id && !p.parent_id).length;
+    const mine = posts.filter(p => p.user_id === me.id).length;
     const ing = follows.filter(f => f.follower === me.id).length, ers = follows.filter(f => f.followee === me.id).length;
     const key = [me.id, me.handle, me.display_name, me.avatar_url, mine, ing, ers].join('|');
     if (key === last) return;
     last = key; card.textContent = '';
     const who = make('button', 'who'); who.type = 'button'; who.onclick = () => openMyProfile();
     const av = avatar(me); av.onclick = null;
-    const t = make('div'), b = make('b'), s = make('small'); b.textContent = me.display_name || me.handle; s.textContent = 'View my profile page'; t.append(b, s);
+    const t = make('div'); t.append(text('b', '', me.display_name || me.handle), text('small', '', 'View my profile page'));
     who.append(av, t);
     const stats = make('div', 'stats');
     [[mine, 'Drafts'], [ing, 'Following'], [ers, 'Followers']].forEach(([n, l]) => {
       const c = make('button'); c.type = 'button'; c.onclick = () => openMyProfile();
-      const num = make('b'), lab = make('span'); num.textContent = n; lab.textContent = l; c.append(num, lab); stats.appendChild(c);
+      c.append(text('b', '', n.toLocaleString('en-US')), text('span', '', l)); stats.appendChild(c);
     });
     card.append(who, stats);
   }
-  // Drafts resets the box's hint when the composer changes mode, so keep putting the 2013 one back
-  setInterval(() => { drawCard(); const t = $id('txt'); if (t.placeholder === 'What’s happening?') t.placeholder = 'Compose new Draft...'; }, 1000);
-  drawCard(); $id('txt').placeholder = 'Compose new Draft...';
+  setInterval(drawCard, 1000);
+  drawCard();
 })();

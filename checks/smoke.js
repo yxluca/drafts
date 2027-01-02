@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), playwright = require('playwright');
 const fake = require('./fake-backend.js');
 const R = path.join(__dirname, '..');
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', json: 'application/json' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', json: 'application/json', svg: 'image/svg+xml' };
 // WebKit is the engine behind Safari, including on iPad
 const SETUPS = { 'desktop Chrome': ['chromium', { viewport: { width: 1280, height: 850 } }], 'iPad Safari': ['webkit', playwright.devices['iPad (gen 7) landscape']] };
 const only = process.env.BROWSERS && process.env.BROWSERS.split(',');
@@ -100,6 +100,20 @@ const must = (cond, what) => { if (!cond) throw new Error(what); };
         const want = { blue: [null, false], daylight: ['light', true], dark: ['dark', false], light: ['light', false] }[theme];
         must(got[0] === want[0] && got[1] === want[1], `${theme} did not apply`);
       }
+    }));
+    await check(`${setup}: Drafts13 sign-in`, visit(false, '13/', async p => {
+      must(await p.isVisible('.a13-bar') && await p.isVisible('#aGo'), 'the 2013 sign-in page does not show');
+      must((await p.innerText('.a13-foot')).includes('2013 Drafts'), 'the copyright is not 2013');
+      const [field, show] = [await p.locator('#aPass').boundingBox(), await p.locator('#aShow').boundingBox()];
+      must(show.y > field.y && show.y + show.height < field.y + field.height, '"Show" sticks out of the password field');
+    }));
+    await check(`${setup}: Drafts13 timeline, a Draft and a profile`, visit(true, '13/', async p => {
+      must(await p.locator('#feed').getByText('movie night on friday?').isVisible(), 'posts do not show');
+      await p.locator('#feed .post .expand13').first().click(); await p.waitForTimeout(900);
+      must(await p.isVisible('.detail-focus .a-more') && await p.isVisible('.foot13'), 'the Draft page is not laid out');
+      must(p.url().includes('/13/'), 'it left Drafts13');
+      await p.evaluate(() => openProfile('sam')); await p.waitForTimeout(900);
+      must(await p.isVisible('.hero13') && await p.isVisible('.bar13'), 'the profile header is missing');
     }));
     for (const page of ['admin/', 'tickets/', 'blog/']) await check(`${setup}: ${page}`, visit(true, page, async p => {
       must((await p.innerText('body')).trim().length > 20, 'the page is blank');
