@@ -182,6 +182,12 @@
     new MutationObserver(() => { if (t.placeholder === 'What’s happening?') t.placeholder = 'Compose new Draft...'; }).observe(t, { attributes: true, attributeFilter: ['placeholder'] });
   });
 
+  /* ---------- the blog has its own 2013 self: every link to it goes there ---------- */
+  const root13 = new URL('.', document.baseURI).href;   // the <base> points at the main folder
+  const blog13 = url => url.startsWith(root13 + 'blog/') ? root13 + '13/' + url.slice(root13.length) : url;
+  addEventListener('click', e => { const a = e.target.closest?.('a[href]'); if (a && blog13(a.href) !== a.href) a.href = blog13(a.href); }, true);
+  $id('navBlog').onclick = () => { location.href = root13 + '13/blog/'; };
+
   /* ---------- signed out ---------- */
   const auth = $id('authView'), form = auth.querySelector('.signin-main');
   const bar = make('div', 'a13-bar', '<div class="w13">' + PEN + '<a href="./">Regular Drafts</a></div>');
