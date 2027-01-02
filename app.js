@@ -2979,12 +2979,15 @@ function buildPollEl(post) {
   const ended = new Date(pl.ends_at) <= Date.now(), mine = myVotes[pl.id], show = ended || mine != null;
   const tot = pl.poll_options.reduce((n, o) => n + (pollCounts[o.id] || 0), 0), box = el('div', 'poll');
   box.onclick = e => e.stopPropagation();
+  // while a poll is open you can move your vote to another choice, or press your own choice to take it back
+  const send = async (fn, args) => { const { error } = await sb.rpc(fn, args); if (error) return toast(error.message, 'err'); await loadPolls(); render(false); };
   pl.poll_options.forEach(o => {
-    if (!show) { const b = el('button', 'poll-opt', o.label); b.type = 'button'; b.onclick = async () => { const { error } = await sb.rpc('vote_poll', { p_option: o.id }); if (error) return toast(error.message, 'err'); await loadPolls(); render(false); }; box.appendChild(b); return; }
-    const pc = tot ? Math.round((pollCounts[o.id] || 0) * 100 / tot) : 0, r = el('div', 'poll-res' + (mine === o.id ? ' me' : '')), f = el('i'); f.style.width = pc + '%';
+    if (!show) { const b = el('button', 'poll-opt', o.label); b.type = 'button'; b.onclick = () => send('vote_poll', { p_option: o.id }); box.appendChild(b); return; }
+    const pc = tot ? Math.round((pollCounts[o.id] || 0) * 100 / tot) : 0, r = el(ended ? 'div' : 'button', 'poll-res' + (mine === o.id ? ' me' : '')), f = el('i'); f.style.width = pc + '%';
+    if (!ended) { r.type = 'button'; r.title = mine === o.id ? 'Remove your vote' : 'Change your vote to this'; r.onclick = () => mine === o.id ? send('unvote_poll', { p_poll: pl.id }) : send('vote_poll', { p_option: o.id }); }
     r.append(f, el('span', 'poll-l', o.label + (mine === o.id ? ' ✓' : '')), el('b', null, pc + '%')); box.appendChild(r);
   });
-  box.appendChild(el('div', 'poll-meta', tot + (tot === 1 ? ' vote' : ' votes') + ' · ' + (ended ? 'Final results' : pollLeft(pl.ends_at))));
+  box.appendChild(el('div', 'poll-meta', tot + (tot === 1 ? ' vote' : ' votes') + ' · ' + (ended ? 'Final results' : pollLeft(pl.ends_at) + (mine != null ? ' · Tap your choice to undo' : ''))));
   return box;
 }
 const POLL_DUR = [['60', '1 hour'], ['360', '6 hours'], ['1440', '1 day'], ['4320', '3 days'], ['10080', '7 days']];

@@ -685,6 +685,7 @@ html[data-nomotion] *,html[data-nomotion] *::before,html[data-nomotion] *::after
 .poll-res i{position:absolute;inset:0 auto 0 0;background:rgba(var(--accent-rgb),.22);transition:width .6s var(--m-out)}
 .poll-res.me i{background:rgba(var(--accent-rgb),.42)}
 .poll-res>*{position:relative}
+button.poll-res{width:100%;color:inherit;text-align:left;cursor:pointer}button.poll-res:hover{box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.55)}
 .poll-l{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .poll-meta{color:var(--muted);font-size:13px}
 .pe{display:grid;gap:8px;margin:8px 0;padding:12px;border:1px solid var(--border-strong);border-radius:14px}
