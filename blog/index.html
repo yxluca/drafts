@@ -238,6 +238,9 @@ dialog[open]{animation:up .35s cubic-bezier(.22,1,.36,1)}
 @media(max-width:700px){.cards,.road{grid-template-columns:1fr}.post>.cover{aspect-ratio:2/1}.deck{font-size:19px}.prose h3{font-size:26px;margin-top:44px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 img.emoji{display:inline-block;width:1.1em;height:1.1em;margin:0 .05em;vertical-align:-.18em}
+/* Daylight: the light side of Midnight */
+html[data-theme=light][data-glow]{--bg:#f4f6fd;--card:#fff;--input:rgba(99,102,241,.08);--border:rgba(49,46,129,.11);--border2:rgba(49,46,129,.2);--text:#121528;--body:#2a2f45;--muted:#5a607a;--hover:rgba(99,102,241,.07)}
+html[data-glow] body{background-image:radial-gradient(circle at 12% 0,rgba(var(--accent-rgb),.24),transparent 42%),radial-gradient(circle at 88% 8%,rgba(129,140,248,.22),transparent 42%)}
 </style>
 </head>
 <body>
@@ -292,6 +295,7 @@ const KINDS = { changelog: 'Changelog', update: 'Update', announcement: 'Announc
   try { t = localStorage.getItem('drafts_theme') || localStorage.getItem('theme') || 'blue'; a = localStorage.getItem('drafts_accent') || 'blue'; } catch (e) {}
   const h = document.documentElement;
   if (t === 'light' || t === 'dark') h.setAttribute('data-theme', t);
+  if (t === 'daylight') { h.setAttribute('data-theme', 'light'); h.setAttribute('data-glow', ''); }
   if (A[a]) { const s = h.style, c = A[a]; s.setProperty('--accent', c[0]); s.setProperty('--accent-rgb', c[1]); s.setProperty('--grad', `linear-gradient(135deg,${c[4] || c[2] + ',' + c[3]})`); if (c[4]) h.setAttribute('data-fx', ''); s.setProperty('--a1', `rgba(${c[1]},.09)`); s.setProperty('--a2', `rgba(${c[1]},.06)`); }
 })();
 

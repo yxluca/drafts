@@ -977,7 +977,8 @@ html{ scroll-behavior: smooth; }
 .set-pane{padding:8px 20px 22px}
 .st-h{display:flex;align-items:baseline;gap:8px;margin:18px 0 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .st-h em{font-style:normal;color:var(--accent)}
-.st-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.st-themes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:520px){.st-themes{grid-template-columns:repeat(2,1fr)}}
 .st-th{display:grid;gap:8px;padding:8px;border-radius:14px;border:1px solid var(--border-strong);background:var(--input-bg);font-size:13px;font-weight:600;text-align:center;transition:border-color .2s,box-shadow .2s}
 .st-th:hover{border-color:var(--accent)}
 .st-th.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
@@ -1451,8 +1452,8 @@ body.on-dm:not(.on-admin) #annBar{
 /* ===== v17. Midnight (no data-theme) keeps its gradients and glow ===== */
 
 /* Pure black + Light: flat */
-html[data-theme]{--accent-grad:linear-gradient(var(--accent),var(--accent))!important;--glow:none!important;--ambient-1:transparent!important;--ambient-2:transparent!important}
-html[data-theme]:not([data-accent]),html[data-theme][data-accent="blue"]{--accent:#1d9bf0;--accent-rgb:29,155,240}
+html[data-theme]:not([data-glow]){--accent-grad:linear-gradient(var(--accent),var(--accent))!important;--glow:none!important;--ambient-1:transparent!important;--ambient-2:transparent!important}
+html[data-theme]:not([data-glow]):not([data-accent]),html[data-theme]:not([data-glow])[data-accent="blue"]{--accent:#1d9bf0;--accent-rgb:29,155,240}
 html[data-theme="light"]{--border:#eff3f4;--text:#0f1419;--muted:#536471}
 
 /* all themes: Twitter shapes and spacing */
@@ -2423,3 +2424,11 @@ dialog#draftsD[open]{display:flex;flex-direction:column}
 /* password dialog */
 .pw-in{display:block;width:100%;margin-bottom:10px;padding:12px;border-radius:12px;background:var(--input-bg);border:1px solid var(--border)}
 .pw-err{color:#f87171;font-size:13px;min-height:18px}
+
+/* ===== Daylight: the light side of Midnight. A light theme that keeps the glow and the gradients ===== */
+html[data-theme="light"][data-glow]{--bg:#f4f6fd;--bg-elevated:rgba(255,255,255,.74);--main-bg:rgba(255,255,255,.58);--card:#fff;--input-bg:rgba(99,102,241,.08);--border:rgba(49,46,129,.11);--border-strong:rgba(49,46,129,.2);--text:#121528;--muted:#5a607a;--hover:rgba(99,102,241,.07);--glow:0 8px 26px rgba(var(--accent-rgb),.3);--ambient-1:rgba(var(--accent-rgb),.24)!important;--ambient-2:rgba(var(--accent-rgb),.16)!important;--auth-top:rgba(var(--accent-rgb),.16)!important}
+html[data-theme="light"][data-glow]:not([data-accent]),html[data-theme="light"][data-glow][data-accent="blue"]{--accent:#0ea5e9;--accent-rgb:14,165,233;--accent-grad:linear-gradient(135deg,#38bdf8,#6366f1);--ambient-1:rgba(56,189,248,.26)!important;--ambient-2:rgba(129,140,248,.26)!important}
+html[data-glow] body{background-image:none}
+html[data-glow] body::before{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 12% 0%,var(--ambient-1),transparent 42%),radial-gradient(circle at 88% 8%,var(--ambient-2),transparent 42%),radial-gradient(circle at 50% 110%,rgba(var(--accent-rgb),.14),transparent 45%)}
+.pv-daylight{background:linear-gradient(135deg,#d6effd,#f7f8fe 52%,#e2e0fc);--pt:#121528}

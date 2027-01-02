@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=71">
+<link rel="stylesheet" href="style.css?v=72">
 </head>
 <body>
 
@@ -252,7 +252,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <section class="sx-pane" data-t="appearance"><header class="sx-head"><button type="button" class="sx-back" onclick="settingsBack()" aria-label="Back"><i class="sx-i" data-ico="back"></i></button><h3>Appearance</h3></header>
 <p class="sx-desc">Manage the theme, the accent colour and how tight the feed is. These settings affect this device only.</p>
 <div class="sx-body"><div class="st-h">Theme</div>
-      <div class="st-themes" id="themeSeg"><button type="button" class="st-th" data-v="blue" onclick="setBaseTheme('blue')"><i class="pv pv-blue"><b></b></i><span>Midnight</span></button><button type="button" class="st-th" data-v="dark" onclick="setBaseTheme('dark')"><i class="pv pv-dark"><b></b></i><span>Pure black</span></button><button type="button" class="st-th" data-v="light" onclick="setBaseTheme('light')"><i class="pv pv-light"><b></b></i><span>Light</span></button></div>
+      <div class="st-themes" id="themeSeg"><button type="button" class="st-th" data-v="blue" onclick="setBaseTheme('blue')"><i class="pv pv-blue"><b></b></i><span>Midnight</span></button><button type="button" class="st-th" data-v="daylight" onclick="setBaseTheme('daylight')"><i class="pv pv-daylight"><b></b></i><span>Daylight</span></button><button type="button" class="st-th" data-v="dark" onclick="setBaseTheme('dark')"><i class="pv pv-dark"><b></b></i><span>Pure black</span></button><button type="button" class="st-th" data-v="light" onclick="setBaseTheme('light')"><i class="pv pv-light"><b></b></i><span>Light</span></button></div>
       <div class="st-h">Accent color <em id="accName"></em></div>
       <div class="swatch-grid color-swatches" id="accentSwatches"></div>
       <div class="st-h">Gradients</div>
@@ -320,6 +320,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 <!-- Twemoji: visual rendering only. Unicode characters stay in the DB/composer. If this fails to load, native emoji simply remain.
      Pinned to 17.0.2 on purpose: 17.0.3 has a regex regression that mis-parses ☝🏿 🖐🏿 ✌🏿 ⛷️ 🏋️ etc. Re-test those before bumping. -->
 <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" integrity="sha384-Pe8SdSjyHDL7CJg3xfmrIoD4qNopbel/GRj/EtoJnq+8S0HkIRilr02Y9OliMlb+" crossorigin="anonymous"></script>
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>
