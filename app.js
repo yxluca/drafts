@@ -16,7 +16,7 @@ const el = (t,c,x) => { const e=document.createElement(t); if(c)e.className=c; i
 let me=null, posts=[], likes=[], follows=[], profilesById={}, profilesByHandle={};
 let view={t:'all'}, profileTab='posts', detailSubView='replies';
 const pendingNew = new Set();
-let replyTo=null, quoteTarget=null, pending=null, modalPending=null, signup=false, timer=null;
+let replyTo=null, quoteTarget=null, pending=[], modalPending=[], signup=false, timer=null;
 
 const LOCAL_META_KEY = 'drafts_post_meta_v1';
 function getLocalMeta() {
@@ -106,7 +106,7 @@ function resetSession() {
   view = { t: 'all' }; profileTab = 'posts'; liveRendered = false; shownPage = '';
   posts = []; likes = []; follows = []; extraPosts.clear(); threadTried.clear(); pendingNew.clear();
   replyTo = null; quoteTarget = null; expandedPosts.clear(); srvNotifs = []; srvNotifOk = false;
-  setAttachment(false, null); setAttachment(true, null);
+  clearAttachments(false); clearAttachments(true);
   $('txt').value = ''; $('modalTxt').value = ''; updateQuotePreviews(); syncSend(false);
   $('feed').textContent = ''; document.title = 'Drafts';
 }
@@ -1361,10 +1361,8 @@ function buildQuoteCard(qPost) {
     card.appendChild(qBody);
   }
   if (qPost.image_url) {
-    const qImg = el('img', 'post-img');
-    qImg.src = qPost.image_url;
-    qImg.alt = qPost.image_alt || 'Image attached to post';
-    card.appendChild(qImg);
+    if (qPost.more_images && qPost.more_images.length) card.appendChild(postMedia(qPost, false, false));
+    else { const qImg = el('img', 'post-img'); qImg.src = qPost.image_url; qImg.alt = qPost.image_alt || 'Image attached to post'; card.appendChild(qImg); }
   }
   return card;
 }
@@ -1420,12 +1418,72 @@ function confirmX(title, text, ok, danger) {
   });
 }
 
-// full-screen photo viewer
-function openLightbox(src, alt) {
-  const d = makeDlg('lightD'), x = el('button', 'lb-x', '✕'), im = el('img');
-  x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => d.close();
-  im.src = src; im.alt = alt || 'Photo';
-  d.append(x, im); d.onclick = e => { if (e.target !== im) d.close(); }; d.showModal();
+// full-screen photo viewer: pinch, wheel or double tap to zoom, drag to move, swipe or arrows between photos
+function openLightbox(src, alt, start) {
+  const list = Array.isArray(src) ? src : [{ u: src, a: alt }];
+  const d = makeDlg('lightD'), stage = el('div', 'lb-stage'), im = el('img'), x = el('button', 'lb-x', '✕');
+  const prev = el('button', 'lb-nav prev', '‹'), next = el('button', 'lb-nav next', '›'), count = el('span', 'lb-count');
+  x.type = prev.type = next.type = 'button'; x.setAttribute('aria-label', 'Close');
+  prev.setAttribute('aria-label', 'Previous photo'); next.setAttribute('aria-label', 'Next photo');
+  let at = start || 0, z = 1, tx = 0, ty = 0, pinch = 0, moved = 0, lastTap = 0, swipe = 0;
+  const pts = new Map(), MAX = 5;
+  const paint = smooth => {
+    const mx = Math.max(0, (im.offsetWidth * z - stage.clientWidth) / 2), my = Math.max(0, (im.offsetHeight * z - stage.clientHeight) / 2);
+    tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+    im.classList.toggle('smooth', !!smooth);
+    im.style.transform = `translate(${tx + swipe}px,${ty}px) scale(${z})`;
+    stage.classList.toggle('zoomed', z > 1);
+  };
+  const mid = (cx, cy) => { const r = stage.getBoundingClientRect(); return [cx - r.left - r.width / 2, cy - r.top - r.height / 2]; };
+  const zoomAt = (cx, cy, to, smooth) => {   // keep the point under the finger where it is
+    const [px, py] = mid(cx, cy), k = Math.max(1, Math.min(MAX, to)) / z;
+    tx = px - (px - tx) * k; ty = py - (py - ty) * k; z *= k;
+    if (z < 1.02) { z = 1; tx = ty = 0; }
+    paint(smooth);
+  };
+  const show = i => {
+    at = (i + list.length) % list.length; z = 1; tx = ty = swipe = 0;
+    im.src = list[at].u; im.alt = list[at].a || 'Photo'; count.textContent = (at + 1) + ' / ' + list.length; paint();
+  };
+  stage.onwheel = e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, z * Math.exp(-e.deltaY * 0.002)); };
+  stage.onpointerdown = e => {
+    e.preventDefault(); stage.setPointerCapture(e.pointerId);
+    if (!pts.size) moved = 0;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); moved = 99; swipe = 0; }
+  };
+  stage.onpointermove = e => {
+    const was = pts.get(e.pointerId); if (!was) return;
+    const dx = e.clientX - was[0], dy = e.clientY - was[1];
+    pts.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z * now / pinch);
+      pinch = now;
+    } else if (z > 1) { tx += dx; ty += dy; paint(); }
+    else if (list.length > 1) { swipe += dx; paint(); }
+  };
+  stage.onpointerup = stage.onpointercancel = e => {
+    if (!pts.delete(e.pointerId)) return;
+    pinch = 0;
+    if (pts.size) return;
+    if (z === 1 && Math.abs(swipe) > 60) return show(at + (swipe < 0 ? 1 : -1));
+    swipe = 0; paint(true);
+    if (e.type !== 'pointerup' || moved > 8) return;
+    const r = im.getBoundingClientRect(), on = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!on) return d.close();
+    if (Date.now() - lastTap < 320) { lastTap = 0; zoomAt(e.clientX, e.clientY, z > 1 ? 1 : 2.5, true); } else lastTap = Date.now();
+  };
+  x.onclick = () => d.close(); prev.onclick = () => show(at - 1); next.onclick = () => show(at + 1);
+  d.onkeydown = e => {
+    if (list.length > 1 && e.key === 'ArrowLeft') show(at - 1);
+    else if (list.length > 1 && e.key === 'ArrowRight') show(at + 1);
+    else if (e.key === '+' || e.key === '=') { z = Math.min(MAX, z * 1.4); paint(true); }
+    else if (e.key === '-') { z = Math.max(1, z / 1.4); paint(true); }
+  };
+  stage.appendChild(im); d.append(stage, x);
+  if (list.length > 1) d.append(prev, next, count);
+  d.onclick = null; d.showModal(); show(at);
 }
 
 const authorOf = p => p.profiles || profilesById[p.user_id] || { display_name: 'Unknown', handle: 'unknown' };
@@ -1501,14 +1559,24 @@ function actionBar(shown, author, focused) {
   return bar;
 }
 
-function postMedia(shown, focused) {
-  const img = el('img', 'post-img');
-  img.src = shown.image_url; img.alt = shown.image_alt || 'Image attached to post';
+const photosOf = p => !p || !p.image_url ? [] :
+  [{ u: p.image_url, a: p.image_alt || '' }, ...(p.more_images || []).map((u, i) => ({ u, a: (p.more_alts || [])[i] || '' }))];
+
+function photoTile(list, i, focused, open) {
+  const ph = list[i], img = el('img', 'post-img');
+  img.src = ph.u; img.alt = ph.a || 'Image attached to post';
   if (!focused) img.loading = 'lazy';
-  img.onclick = e => { e.stopPropagation(); openLightbox(shown.image_url, shown.image_alt); };
+  if (open) img.onclick = e => { e.stopPropagation(); openLightbox(list, '', i); };
   const wrap = el('div', 'post-media'); wrap.appendChild(img);
-  if (shown.image_alt) { const a = el('button', 'alt-tag', 'ALT'); a.type = 'button'; a.title = shown.image_alt; a.onclick = e => { e.stopPropagation(); toast(shown.image_alt); }; wrap.appendChild(a); }
+  if (open && ph.a) { const a = el('button', 'alt-tag', 'ALT'); a.type = 'button'; a.title = ph.a; a.onclick = e => { e.stopPropagation(); toast(ph.a); }; wrap.appendChild(a); }
   return wrap;
+}
+function postMedia(shown, focused, open = true) {
+  const list = photosOf(shown);
+  if (list.length === 1) return photoTile(list, 0, focused, open);
+  const grid = el('div', 'post-grid n' + list.length);
+  list.forEach((_, i) => grid.appendChild(photoTile(list, i, focused, open)));
+  return grid;
 }
 
 function postText(shown, focused) {
@@ -1705,23 +1773,16 @@ function renderPostDetail(feed) {
   qInput.maxLength = maxLen(me);
   const qBtn = el('button', 'quick-reply-btn btn-post', 'Reply');
   qBtn.disabled = true;
-  if (quickDraft.id !== target.id) quickDraft = { id: target.id, text: '', file: null, focus: false };
-  let qUrl = '';
-  const qFileIn = el('input'); qFileIn.type = 'file'; qFileIn.accept = 'image/*'; qFileIn.hidden = true;
+  if (quickDraft.id !== target.id) quickDraft = { id: target.id, text: '', media: [], focus: false };
+  const qFileIn = el('input'); qFileIn.type = 'file'; qFileIn.accept = 'image/*'; qFileIn.multiple = true; qFileIn.hidden = true;
   const qMedia = el('label', 'quick-media'); qMedia.title = 'Add photo';
   qMedia.innerHTML = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
   qMedia.appendChild(qFileIn);
   const qPrev = el('div', 'quick-preview hide');
-  const refresh = () => { const ok = !!qInput.value.trim() || !!quickDraft.file; qBtn.disabled = !ok; qBtn.classList.toggle('ready', ok); };
+  const refresh = () => { const ok = !!qInput.value.trim() || !!quickDraft.media.length; qBtn.disabled = !ok; qBtn.classList.toggle('ready', ok); };
   const showPrev = () => {
-    qPrev.textContent = '';
-    if (!quickDraft.file) { qPrev.classList.add('hide'); return; }
-    if (qUrl) URL.revokeObjectURL(qUrl);
-    qUrl = URL.createObjectURL(quickDraft.file);
-    const im = el('img'); im.src = qUrl; im.alt = 'Selected photo';
-    const x = el('button', 'quick-prev-x', '✕'); x.type = 'button'; x.title = 'Remove photo';
-    x.onclick = () => { quickDraft.file = null; showPrev(); refresh(); };
-    qPrev.append(im, x); qPrev.classList.remove('hide');
+    mediaTiles(qPrev, quickDraft.media, () => { showPrev(); refresh(); });
+    qPrev.classList.toggle('hide', !quickDraft.media.length);
   };
   qInput.value = quickDraft.text; showPrev(); refresh();
   qInput.oninput = () => { quickDraft.text = qInput.value; refresh(); };
@@ -1729,31 +1790,26 @@ function renderPostDetail(feed) {
   qInput.onblur = () => { if (document.body.contains(qInput)) quickDraft.focus = false; };
   if (quickDraft.focus) setTimeout(() => { qInput.focus(); qInput.setSelectionRange(qInput.value.length, qInput.value.length); }, 0);
   qFileIn.onchange = () => {
-    const f = qFileIn.files[0]; qFileIn.value = '';
-    if (!f) return;
-    if (!f.type.startsWith('image/')) { alert('Pick an image file'); return; }
-    quickDraft.file = f; showPrev(); refresh();
+    addFiles(quickDraft.media, qFileIn.files); qFileIn.value = '';
+    showPrev(); refresh();
   };
   qBtn.onclick = async () => {
-    if (!qInput.value.trim() && !quickDraft.file) return;
-    qBtn.disabled = true; qBtn.textContent = quickDraft.file ? 'Uploading…' : 'Reply';
+    if (!qInput.value.trim() && !quickDraft.media.length) return;
+    qBtn.disabled = true; qBtn.textContent = quickDraft.media.some(m => m.file) ? 'Uploading…' : 'Reply';
     if (await banGuard()) return;
-    let img = null;
-    if (quickDraft.file) { img = await upl(quickDraft.file); if (!img) { qBtn.textContent = 'Reply'; refresh(); return; } }
-    const { error } = await sb.from('posts').insert({
-      user_id: me.id,
-      body: qInput.value.trim(),
-      parent_id: target.id,
-      image_url: img
-    });
+    const photos = await uploadMedia(quickDraft.media);
+    if (!photos) { qBtn.textContent = 'Reply'; refresh(); return; }
+    const { error } = await sb.from('posts').insert({ user_id: me.id, body: qInput.value.trim(), parent_id: target.id, ...photos });
     qBtn.textContent = 'Reply';
     if (error) { alert(error.message); refresh(); return; }
-    quickDraft = { id: target.id, text: '', file: null, focus: false };
+    quickDraft.media.forEach(dropMedia);
+    quickDraft = { id: target.id, text: '', media: [], focus: false };
     qInput.value = ''; showPrev(); qBtn.classList.remove('ready'); qBtn.disabled = true;
     load();
   };
   qInput.onkeydown = e => { if (e.key === 'Enter' && !qBtn.disabled) qBtn.click(); };
   quickBar.append(qAv, qInput, qMedia, qBtn, qPrev);
+  if (GIPHY_KEY) qMedia.after(gifButton('quick-media', () => quickDraft.media, () => { showPrev(); refresh(); }));
   feed.appendChild(quickBar);
 
   const directReplies = posts
@@ -1766,7 +1822,7 @@ function renderPostDetail(feed) {
   if (ancestors.length && detailKey !== view.postId) { detailKey = view.postId; requestAnimationFrame(() => { const f = feed.querySelector('.detail-focus'); if (f) window.scrollTo(0, f.getBoundingClientRect().top + scrollY - 53); }); }
 }
 
-let quickDraft = { id: null, text: '', file: null, focus: false };
+let quickDraft = { id: null, text: '', media: [], focus: false };
 let liveRendered = false;
 let shownPage = '', shownAt = 0;
 let lastPop = { k: '', t: 0 };   // the action icon just pressed, so the redraw can pop it
@@ -2001,7 +2057,7 @@ function renderProfile(feed, head) {
   }
   if (profileTab === 'media') {
     const grid = el('div', 'media-grid');
-    list.forEach(p => { const b = el('button'); b.type = 'button'; b.title = p.image_alt || 'Open post'; const i = el('img'); i.src = p.image_url; i.alt = p.image_alt || ''; i.loading = 'lazy'; b.appendChild(i); b.onclick = () => openPostDetail(p.id); grid.appendChild(b); });
+    list.forEach(p => { const b = el('button'); b.type = 'button'; b.title = p.image_alt || 'Open post'; const i = el('img'); i.src = p.image_url; i.alt = p.image_alt || ''; i.loading = 'lazy'; b.appendChild(i); if (p.more_images && p.more_images.length) b.appendChild(el('span', 'media-n', String(p.more_images.length + 1))); b.onclick = () => openPostDetail(p.id); grid.appendChild(b); });
     feed.appendChild(grid); return;
   }
   list.forEach(p => feed.appendChild(postEl(p, { pinned: p === pin, isReply: profileTab === 'replies', showReplyContext: profileTab !== 'posts' })));
@@ -2277,7 +2333,7 @@ function openCompose(opts = {}) {
   $('draftsBtn').classList.toggle('hide', !!(replyTo || quoteTarget));
   $('modalTxt').placeholder = replyTo ? 'Post your reply' : quoteTarget ? 'Add a comment' : 'What’s happening?';
   $('modalSend').textContent = replyTo ? 'Reply' : 'Post';
-  setAttachment(true, null);
+  clearAttachments(true);
   drawCount('modalTxt');
   $('modalTxt').focus();
 }
@@ -2313,13 +2369,13 @@ async function dismissCompose() {
     if (!replyTo && !quoteTarget) $('modalTxt').value = '';
     return closeCompose();
   }
-  const extra = modalPending || pollEds.modal.active ? ' Only the text is saved, not the photo or poll.' : '';
+  const extra = modalPending.length || pollEds.modal.active ? ' Only the text is saved, not photos or polls.' : '';
   const d = makeDlg('confirmD'), box = el('div', 'cf-box');
   const save = el('button', 'cf-ok', 'Save'), drop = el('button', 'cf-no', 'Discard');
   save.type = drop.type = 'button';
   box.append(el('h2', null, draftId ? 'Save changes?' : 'Save draft?'), el('p', null, 'You can finish it later from Drafts.' + extra), save, drop);
   d.appendChild(box);
-  const done = () => { d.close(); $('modalTxt').value = ''; setAttachment(true, null); pollEds.modal.reset(); closeCompose(); };
+  const done = () => { d.close(); $('modalTxt').value = ''; clearAttachments(true); pollEds.modal.reset(); closeCompose(); };
   save.onclick = async () => { save.disabled = true; if (await storeDraft()) { done(); toast('Draft saved'); } else save.disabled = false; };
   drop.onclick = done;
   d.showModal();
@@ -2463,20 +2519,95 @@ $('eName').addEventListener('input', () => { $('eNameCount').textContent = $('eN
 $('eBio').addEventListener('input', () => { $('eBioCount').textContent = $('eBio').value.length; });
 
 function syncSend(modal) {   // text, a photo or a quote is enough to post
-  $(modal ? 'modalSend' : 'send').disabled = !$(modal ? 'modalTxt' : 'txt').value.trim() && !(modal && quoteTarget) && !(modal ? modalPending : pending);
+  $(modal ? 'modalSend' : 'send').disabled = !$(modal ? 'modalTxt' : 'txt').value.trim() && !(modal && quoteTarget) && !(modal ? modalPending : pending).length;
 }
-function setAttachment(modal, file) {
-  if (modal) modalPending = file; else pending = file;
-  const box = $(modal ? 'modalFileName' : 'pName');
-  box.querySelectorAll('img').forEach(i => URL.revokeObjectURL(i.src));
+// photos waiting to be posted: { file, src, alt } from the device, or { src, alt } for a GIF from the picker
+const MAX_PHOTOS = 4;
+function addFiles(list, files) {
+  const pics = [...files].filter(f => f.type.startsWith('image/'));
+  if (pics.length < files.length) toast('Only pictures can be added', 'err');
+  if (list.length + pics.length > MAX_PHOTOS) toast('Up to ' + MAX_PHOTOS + ' photos per post', 'err');
+  pics.slice(0, MAX_PHOTOS - list.length).forEach(file => list.push({ file, src: URL.createObjectURL(file), alt: '' }));
+}
+const dropMedia = m => { if (m.file) URL.revokeObjectURL(m.src); };
+function mediaTiles(box, list, changed) {
   box.textContent = '';
-  if (file) {
-    const im = el('img'); im.src = URL.createObjectURL(file); im.alt = file.name; box.appendChild(im);
-    const x = el('button', 'att-x', '✕'); x.type = 'button'; x.title = 'Remove photo'; x.setAttribute('aria-label', 'Remove photo');
-    x.onclick = () => setAttachment(modal, null); box.appendChild(x);
-  } else $(modal ? 'modalFile' : 'pFile').value = '';
-  altInput(modal ? 'modalAlt' : 'pAlt', box, !!file);
+  box.classList.toggle('many', list.length > 1);
+  list.forEach((m, i) => {
+    const tile = el('div', 'att'), pic = el('div', 'att-pic'), im = el('img'), x = el('button', 'att-x', '✕'), alt = el('input', 'alt-in');
+    im.src = m.src; im.alt = m.alt || 'Selected photo';
+    x.type = 'button'; x.title = 'Remove photo'; x.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+    x.onclick = () => { dropMedia(list.splice(i, 1)[0]); changed(); };
+    alt.type = 'text'; alt.maxLength = 420; alt.value = m.alt; alt.placeholder = 'Describe this image (alt text)';
+    alt.setAttribute('aria-label', 'Description of image ' + (i + 1)); alt.oninput = () => { m.alt = alt.value; };
+    pic.append(im, x); tile.append(pic, alt); box.appendChild(tile);
+  });
+}
+function showAttachments(modal) {
+  mediaTiles($(modal ? 'modalFileName' : 'pName'), modal ? modalPending : pending, () => showAttachments(modal));
   syncSend(modal);
+}
+function clearAttachments(modal) {
+  (modal ? modalPending : pending).splice(0).forEach(dropMedia);
+  $(modal ? 'modalFile' : 'pFile').value = '';
+  showAttachments(modal);
+}
+// ===== GIF picker (GIPHY) =====
+// Paste a GIPHY API key here to switch the GIF button on. It is meant to be public, like the Supabase publishable key.
+const GIPHY_KEY = window.DRAFTS_GIPHY_KEY || '';
+const GIF_ICO = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 10H8.5a1.5 1.5 0 0 0-1.5 1.5v1A1.5 1.5 0 0 0 8.5 14H10v-2H9"/><path d="M13 10v4M16 14v-4h2M16 12h1.5"/></svg>';
+function openGifPicker(list, changed) {
+  if (list.length >= MAX_PHOTOS) return toast('Up to ' + MAX_PHOTOS + ' photos per post', 'err');
+  const d = makeDlg('gifD'), head = el('div', 'gif-head'), x = el('button', 'icon-close', '✕'), q = el('input', 'gif-q'), grid = el('div', 'gif-grid'), note = el('p', 'gif-note');
+  x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => d.close();
+  q.type = 'search'; q.placeholder = 'Search GIPHY'; q.setAttribute('aria-label', 'Search GIFs');
+  let timer = 0, turn = 0;
+  const search = async () => {
+    const mine = ++turn, term = q.value.trim();
+    note.textContent = 'Loading…';
+    try {
+      const p = new URLSearchParams({ api_key: GIPHY_KEY, limit: '24', rating: 'pg-13' });
+      if (term) p.set('q', term);
+      const r = await fetch('https://api.giphy.com/v1/gifs/' + (term ? 'search' : 'trending') + '?' + p);
+      if (!r.ok) throw new Error(r.status === 429 ? 'Too many GIF searches this hour. Try again later.' : 'GIFs aren’t loading right now.');
+      const found = (await r.json()).data || [];
+      if (mine !== turn) return;   // a newer search is on its way
+      grid.textContent = '';
+      found.forEach(g => {
+        const im = g.images || {}, thumb = (im.fixed_width || {}).url, full = (im.downsized || im.original || {}).url;
+        if (!thumb || !full) return;
+        const b = el('button'), i = el('img'); b.type = 'button'; i.src = thumb; i.alt = g.title || 'GIF'; i.loading = 'lazy';
+        b.onclick = () => { list.push({ src: full, alt: (g.title || 'GIF').slice(0, 420) }); d.close(); changed(); };
+        b.appendChild(i); grid.appendChild(b);
+      });
+      note.textContent = grid.childElementCount ? '' : 'No GIFs found';
+    } catch (e) { if (mine === turn) { grid.textContent = ''; note.textContent = e.message === 'Failed to fetch' ? 'GIFs aren’t loading right now.' : e.message; } }
+  };
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 450); };
+  head.append(x, q); d.append(head, note, grid, el('div', 'gif-by', 'Powered by GIPHY'));
+  d.showModal(); q.focus(); search();
+}
+function gifButton(cls, list, changed) {
+  const b = el('button', cls); b.type = 'button'; b.title = 'GIF'; b.setAttribute('aria-label', 'Add a GIF'); b.innerHTML = GIF_ICO;
+  b.onclick = () => openGifPicker(list(), changed);
+  return b;
+}
+if (GIPHY_KEY) [['pFile', false], ['modalFile', true]].forEach(([id, modal]) =>
+  $(id).closest('label').after(gifButton('cx-tool', () => modal ? modalPending : pending, () => showAttachments(modal))));
+
+// uploads the files and returns the post columns, or null if one failed
+async function uploadMedia(list) {
+  const done = [];
+  for (const m of list) {
+    const u = m.file ? await upl(m.file) : m.src;
+    if (!u) return null;
+    done.push({ u, a: m.alt.trim() });
+  }
+  if (!done.length) return { image_url: null };
+  const out = { image_url: done[0].u };
+  if (done[0].a) out.image_alt = done[0].a;
+  if (done.length > 1) { out.more_images = done.slice(1).map(x => x.u); out.more_alts = done.slice(1).map(x => x.a); }
+  return out;
 }
 $('txt').oninput = () => { drawCount('txt'); syncSend(false); };
 $('modalTxt').oninput = () => { drawCount('modalTxt'); syncSend(true); };
@@ -2493,31 +2624,29 @@ function restoreDraft() {
   if (d) { $('txt').value = d; $('txt').dispatchEvent(new Event('input')); }
 }
 $('txt').addEventListener('input', saveDraft);
-$('pFile').onchange = e => setAttachment(false, e.target.files[0] || null);
-$('modalFile').onchange = e => setAttachment(true, e.target.files[0] || null);
+[['pFile', false], ['modalFile', true]].forEach(([id, modal]) => {
+  $(id).multiple = true;
+  $(id).onchange = e => { addFiles(modal ? modalPending : pending, e.target.files); e.target.value = ''; showAttachments(modal); };
+});
 
-async function doPost(body, file, isModal=false) {
+async function doPost(body, media, isModal=false) {
   const btn = isModal ? $('modalSend') : $('send');
   const parent = isModal ? replyTo : null, quoted = isModal ? quoteTarget : null;   // only the dialog replies or quotes
-  if (!body.trim() && !file && !quoted) return;
+  if (!body.trim() && !media.length && !quoted) return;
   btn.disabled = true;
   const wasCl = isOfficial(me) && (isModal ? clState.modal : clState.inline);
   if (wasCl && body.trim()) { body = '```changelog\n' + body.trim() + '\n```'; setCl(isModal, false); }
-  let img = '';
-  if (file) {
-    img = await upl(file);
-    if (img === null) { btn.disabled = false; return; }
-  }
+  const photos = await uploadMedia(media);
+  if (!photos) { btn.disabled = false; return; }
 
   const qId = quoted ? quoted.id : null;
   const insertPayload = {
     user_id: me.id,
     body: body.trim(),
     parent_id: parent ? parent.id : null,
-    image_url: img || null
+    ...photos
   };
   if (qId) insertPayload.quote_of_id = qId;
-  { const alt = (($(isModal ? 'modalAlt' : 'pAlt') || {}).value || '').trim(); if (img && alt) insertPayload.image_alt = alt; }
 
   const pe = pollEds[isModal ? 'modal' : 'inline'], pd = pe.active ? pe.get() : null;
   if (pd) {
@@ -2536,11 +2665,11 @@ async function doPost(body, file, isModal=false) {
     toast(res.error.message, 'err');
     btn.disabled = false;
   } else {
-    if (isModal) { if (draftId && !parent && !qId) sb.from('post_drafts').delete().eq('id', draftId).then(r => r.error && draftsErr(r.error)); draftId = null; draftText = ''; $('modalTxt').value = ''; replyTo = null; quoteTarget = null; closeCompose(); try { localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {} }
+    if (isModal) { if (draftId && !parent && !qId) sb.from('post_drafts').delete().eq('id', draftId).then(r => r.error && draftsErr(r.error)); draftId = null; draftText = ''; $('modalTxt').value = ''; replyTo = null; quoteTarget = null; clearAttachments(true); closeCompose(); try { localStorage.removeItem('drafts_modal:' + me.id); } catch (e) {} }
     else {
       $('txt').value = '';
       saveDraft();
-      setAttachment(false, null);
+      clearAttachments(false);
     }
     drawCount(isModal ? 'modalTxt' : 'txt');
     toast(parent ? 'Your reply was sent' : 'Your post was sent');
@@ -3233,11 +3362,6 @@ addEventListener('click', e => {
 }, true);
 
 // ===== v16 additions: edit post, alt text, muted words, server notifications, trending, data export =====
-function altInput(id, afterEl, hasFile) {
-  let i = $(id);
-  if (!i) { i = el('input', 'alt-in'); i.id = id; i.type = 'text'; i.maxLength = 420; i.placeholder = 'Describe this image (alt text)'; i.setAttribute('aria-label', 'Image description'); afterEl.insertAdjacentElement('afterend', i); }
-  i.classList.toggle('hide', !hasFile); if (!hasFile) i.value = '';
-}
 function editIconSvg() { return '<svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'; }
 function openPostEditor(post) {
   const d = makeDlg('editPostD'), box = el('div', 'int-box');
