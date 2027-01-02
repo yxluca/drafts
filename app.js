@@ -60,9 +60,11 @@ function applyThemeState() {
 
   html.removeAttribute('data-theme');
   html.removeAttribute('data-accent');
+  html.removeAttribute('data-glow');
 
-  if (savedBase === 'light') {
+  if (savedBase === 'light' || savedBase === 'daylight') {
     html.setAttribute('data-theme', 'light');
+    if (savedBase === 'daylight') html.setAttribute('data-glow', '');
   } else if (savedBase === 'dark') {
     html.setAttribute('data-theme', 'dark');
   }
@@ -83,7 +85,7 @@ function applyThemeState() {
 
 function setBaseTheme(val) {
   localStorage.setItem('drafts_theme', val);
-  localStorage.setItem('theme', val === 'light' ? 'light' : 'dark');
+  localStorage.setItem('theme', val === 'light' || val === 'daylight' ? 'light' : 'dark');
   applyThemeState();
 }
 

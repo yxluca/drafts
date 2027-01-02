@@ -135,6 +135,7 @@ const openPostDetail = id => { location.href = '../post/' + id; };
 (function () {
   const h = document.documentElement, base = localStorage.getItem('drafts_theme') || localStorage.getItem('theme') || 'blue', acc = localStorage.getItem('drafts_accent') || 'blue';
   if (base === 'light' || base === 'dark') h.setAttribute('data-theme', base);
+  if (base === 'daylight') { h.setAttribute('data-theme', 'light'); h.setAttribute('data-glow', ''); }
   if (acc !== 'blue') h.setAttribute('data-accent', acc);
   h.toggleAttribute('data-nomotion', (localStorage.getItem('drafts_motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on')) === 'off');
 })();
