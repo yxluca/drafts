@@ -218,7 +218,11 @@ html.d13 .dm-fc.on { background:linear-gradient(var(--b-top),var(--b-bot)); bord
 
 /* ---------- pop-ups, menus, settings ---------- */
 html.d13 .modal-backdrop, html.d13 dialog::backdrop { background:rgba(0,0,0,.72); backdrop-filter:none; -webkit-backdrop-filter:none; }
-html.d13 :is(.modal,.sx,.edit-modal,.cf-box,.int-dlg > *,.dlg-box,.ac-box) { border-radius:6px; background:#fff; color:#333; box-shadow:0 3px 7px rgba(0,0,0,.3); }
+html.d13 :is(.modal,.sx,.edit-modal,.cf-box,.dlg-box,.ac-box) { border-radius:6px; background:#fff; color:#333; box-shadow:0 3px 7px rgba(0,0,0,.3); }
+/* one box per pop-up: the shadow goes on the dialog, not on each part inside it */
+html.d13 dialog.int-dlg { border:0; background:#fff; color:#333; box-shadow:0 3px 7px rgba(0,0,0,.3); }
+html.d13 dialog.int-dlg:focus-visible { outline:0; }
+html.d13 .int-dlg > * { border-radius:0; box-shadow:none; }
 html.d13 dialog { border-radius:6px; }
 html.d13 :is(.modal-header,.edit-header,.sx-head,.ac-head) { border-bottom:1px solid #e8e8e8; min-height:44px; }
 html.d13 .h13 { font-size:16px; font-weight:700; margin:0 auto; }
@@ -471,7 +475,8 @@ html.d13 .plus-plans :is(h3,h4) { font-size:14px; }
 html.d13 .hub h2 { font-size:15px; margin:0; } html.d13 .hub > p { font-size:12px; }
 html.d13 .hub .hub-title b { font-size:13px; color:var(--link); } html.d13 .hub-card small { font-size:12px; }
 html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x) { border:0; border-radius:3px; background:none; box-shadow:none; }
-html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x):is(:hover,:focus,:focus-visible) { background:#eee; outline:0; box-shadow:none; }
+html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x):hover { background:#eee; }
+html.d13 :is(.hub-x,.plus-x,.icon-close,.sx-x,.ac-x):is(:focus,:focus-visible) { outline:0; box-shadow:none; }
 html.d13 .int-box input[type=text], html.d13 .int-box input:not([type]) { border:1px solid #ccc; border-radius:3px; padding:5px 8px; font-size:13px; }
 html.d13 .pl-price { font-size:26px; } html.d13 .pl-price small { font-size:12px; }
 html.d13 .pl-card { border-radius:4px; padding:12px; } html.d13 .pl-card h4, html.d13 .pl-top b { font-size:13px; } html.d13 .pl-card li { font-size:12px; }
@@ -513,3 +518,16 @@ html.d13 .plus-side .ps-acts button { flex:none; min-width:84px; height:30px; pa
 html.d13 .plus-side .ps-acts button.ok { background:linear-gradient(var(--b-top),var(--b-bot)); border-color:var(--b-line); color:#fff; text-shadow:0 -1px 0 rgba(0,0,0,.25); }
 html.d13 .plus-side .ps-acts button.rm { color:var(--danger); }
 html.d13 .plus-side .ps-empty { padding:32px 15px; color:#999; font-size:13px; }
+
+/* Drafts Plus header */
+html.d13 .plus-card .pl-logo { visibility:hidden; }
+html.d13 .plus-card .pl-head { border-bottom:1px solid #e8e8e8; }
+html.d13 .plus-plans .pl-inbox { margin:10px auto; border-radius:4px; padding:5px 10px; }
+/* narrow tablets: keep the welcome words clear of the phones */
+@media (min-width:761px) { html.d13 .a13-text { max-width:min(270px,calc(100% - 232px)); } }
+/* phones: the opened Draft shows its actions as icons, so they fit */
+@media (max-width:500px) { html.d13 .detail-focus .act .act-l { display:none; } html.d13 .detail-focus .actions.detail-actions-bar { justify-content:space-between; } }
+html.d13 .int-dlg > :focus-visible { outline:0; }
+/* the GIF picker is styled by id on the modern site, so it is named here too */
+html.d13 dialog#gifD { background:#fff; color:#333; border:0; border-radius:6px; }
+html.d13 .gif-q { border:1px solid #ccc; border-radius:3px; background:#fff; }
